@@ -1,0 +1,157 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+generator seed {
+  provider = "ts-node"
+}
+
+model Category {
+  id          Int          @id @default(autoincrement())
+  name        String       @unique
+  description String?
+  color       String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  ingredients Ingredient[]
+  recipes     Recipe[]
+
+  @@map("categories")
+}
+
+model Supplier {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+  contact   String?
+  email     String?
+  phone     String?
+  address   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("suppliers")
+}
+
+model Ingredient {
+  id                Int                @id @default(autoincrement())
+  name              String             @unique
+  quantity          Float              @default(0)
+  unit              String             @default("kg")
+  unitCost          Float              @default(0)
+  minStock          Float              @default(0)
+  maxStock          Float              @default(100)
+  categoryId        Int
+  expiryDate        DateTime?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  category          Category           @relation(fields: [categoryId], references: [id])
+  stockMovements    StockMovement[]
+  recipeIngredients RecipeIngredient[]
+
+  @@map("ingredients")
+}
+
+model Recipe {
+  id              Int                @id @default(autoincrement())
+  name            String             @unique
+  description     String?
+  preparationTime Int                @default(0)
+  servings        Int                @default(1)
+  cost            Float              @default(0)
+  price           Float              @default(0)
+  status          String             @default("active")
+  categoryId      Int
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  category        Category           @relation(fields: [categoryId], references: [id])
+  ingredients     RecipeIngredient[]
+  orderItems      OrderItem[]
+
+  @@map("recipes")
+}
+
+model RecipeIngredient {
+  id           Int        @id @default(autoincrement())
+  recipeId     Int
+  ingredientId Int
+  quantity     Float
+  recipe       Recipe     @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id])
+
+  @@unique([recipeId, ingredientId])
+  @@map("recipe_ingredients")
+}
+
+model Client {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String?
+  phone     String?
+  address   String?
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  orders    Order[]
+
+  @@map("clients")
+}
+
+model Order {
+  id           Int         @id @default(autoincrement())
+  orderNumber  String      @unique
+  clientId     Int
+  orderDate    DateTime    @default(now())
+  deliveryDate DateTime
+  status       String      @default("pending")
+  totalAmount  Float       @default(0)
+  notes        String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  client       Client      @relation(fields: [clientId], references: [id])
+  items        OrderItem[]
+
+  @@map("orders")
+}
+
+model OrderItem {
+  id        Int    @id @default(autoincrement())
+  orderId   Int
+  recipeId  Int
+  quantity  Int
+  unitPrice Float
+  subtotal  Float
+  order     Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  recipe    Recipe @relation(fields: [recipeId], references: [id])
+
+  @@map("order_items")
+}
+
+model StockMovement {
+  id           Int        @id @default(autoincrement())
+  ingredientId Int
+  type         String
+  quantity     Float
+  notes        String?
+  createdAt    DateTime   @default(now())
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id])
+
+  @@map("stock_movements")
+}
+
+model Alert {
+  id        Int      @id @default(autoincrement())
+  type      String
+  severity  String   @default("medium")
+  message   String
+  details   String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("alerts")
+}
