@@ -1,21 +1,39 @@
 import { NextResponse } from "next/server"
-import { prisma } from "@/lib/prisma"
+import { execute, query } from "@/lib/db"
 
 export async function GET() {
   try {
-    const categories = await prisma.category.findMany({
-      include: {
-        _count: {
-          select: {
-            ingredients: true,
-            recipes: true,
-          },
-        },
+    const rows = await query<
+      Array<{
+        id: number
+        name: string
+        description: string | null
+        color: string | null
+        createdAt: Date
+        updatedAt: Date
+        ingredientsCount: number
+        recipesCount: number
+      }>
+    >(
+      `SELECT c.*,
+        (SELECT COUNT(*) FROM ingredients i WHERE i.categoryId = c.id) AS ingredientsCount,
+        (SELECT COUNT(*) FROM recipes r WHERE r.categoryId = c.id) AS recipesCount
+       FROM categories c
+       ORDER BY c.name ASC`
+    )
+
+    const categories = rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      description: row.description,
+      color: row.color,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+      _count: {
+        ingredients: Number(row.ingredientsCount || 0),
+        recipes: Number(row.recipesCount || 0),
       },
-      orderBy: {
-        name: "asc",
-      },
-    })
+    }))
 
     return NextResponse.json(categories)
   } catch (error) {
@@ -28,14 +46,23 @@ export async function POST(request: Request) {
   try {
     const body = await request.json()
 
-    const category = await prisma.category.create({
-      data: {
-        name: body.name,
-        description: body.description || "",
-        color: body.color || "#000000",
-      },
-    })
+    const result = await execute(
+      "INSERT INTO categories (name, description, color) VALUES (?, ?, ?)",
+      [body.name, body.description || "", body.color || "#000000"]
+    )
 
+    const rows = await query<
+      Array<{
+        id: number
+        name: string
+        description: string | null
+        color: string | null
+        createdAt: Date
+        updatedAt: Date
+      }>
+    >("SELECT * FROM categories WHERE id = ?", [result.insertId])
+
+    const category = rows[0]
     return NextResponse.json(category, { status: 201 })
   } catch (error) {
     console.error("Error creating category:", error)

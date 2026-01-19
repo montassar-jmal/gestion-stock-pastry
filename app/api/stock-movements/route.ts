@@ -1,25 +1,34 @@
 import { NextResponse } from "next/server"
-import { prisma } from "@/lib/prisma"
+import { execute, query } from "@/lib/db"
 
 export async function GET() {
   try {
-    const movements = await prisma.stockMovement.findMany({
-      include: {
-        ingredient: true,
-      },
-      orderBy: {
-        createdAt: "desc",
-      },
-      take: 100,
-    })
+    const movements = await query<
+      Array<{
+        id: number
+        ingredientId: number
+        type: string
+        quantity: number
+        notes: string | null
+        createdAt: Date
+        ingredientName: string
+        ingredientUnit: string
+      }>
+    >(
+      `SELECT sm.*, i.name AS ingredientName, i.unit AS ingredientUnit
+       FROM stock_movements sm
+       JOIN ingredients i ON i.id = sm.ingredientId
+       ORDER BY sm.createdAt DESC
+       LIMIT 100`
+    )
 
     const formattedMovements = movements.map((movement) => ({
       id: movement.id,
       ingredientId: movement.ingredientId,
-      ingredientName: movement.ingredient.name,
+      ingredientName: movement.ingredientName,
       type: movement.type,
       quantity: movement.quantity,
-      unit: movement.ingredient.unit,
+      unit: movement.ingredientUnit,
       notes: movement.notes,
       createdAt: movement.createdAt,
     }))
@@ -35,17 +44,30 @@ export async function POST(request: Request) {
   try {
     const body = await request.json()
 
-    const movement = await prisma.stockMovement.create({
-      data: {
-        ingredientId: body.ingredientId,
-        type: body.type,
-        quantity: body.quantity,
-        notes: body.notes || "",
-      },
-      include: {
-        ingredient: true,
-      },
-    })
+    const result = await execute(
+      "INSERT INTO stock_movements (ingredientId, type, quantity, notes) VALUES (?, ?, ?, ?)",
+      [body.ingredientId, body.type, body.quantity, body.notes || ""]
+    )
+
+    const rows = await query<
+      Array<{
+        id: number
+        ingredientId: number
+        type: string
+        quantity: number
+        notes: string | null
+        createdAt: Date
+        ingredientName: string
+        ingredientUnit: string
+      }>
+    >(
+      `SELECT sm.*, i.name AS ingredientName, i.unit AS ingredientUnit
+       FROM stock_movements sm
+       JOIN ingredients i ON i.id = sm.ingredientId
+       WHERE sm.id = ?`,
+      [result.insertId]
+    )
+    const movement = rows[0]
 
     return NextResponse.json(movement, { status: 201 })
   } catch (error) {

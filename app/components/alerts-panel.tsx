@@ -60,7 +60,7 @@ export function AlertsPanel() {
       case "high":
         return "text-red-600 bg-red-50 border-red-200"
       case "medium":
-        return "text-orange-600 bg-orange-50 border-orange-200"
+        return "text-amber-600 bg-amber-50 border-amber-200"
       case "low":
         return "text-yellow-600 bg-yellow-50 border-yellow-200"
       default:
@@ -69,19 +69,22 @@ export function AlertsPanel() {
   }
 
   const getSeverityBadge = (severity: string) => {
-    switch (severity) {
+    const sev = severity?.toLowerCase() || ""
+    switch (sev) {
+      case "critical":
+        return <Badge className="bg-red-600 text-white font-semibold px-3 py-1 border-2 border-red-700">Critique</Badge>
       case "high":
-        return <Badge variant="destructive">Critique</Badge>
+        return <Badge className="bg-red-500 text-white font-semibold px-3 py-1 border-2 border-red-600">Élevé</Badge>
       case "medium":
         return (
-          <Badge variant="default" className="bg-orange-100 text-orange-800">
+          <Badge className="bg-amber-100 text-amber-800 font-semibold px-3 py-1 border-2 border-amber-300">
             Moyen
           </Badge>
         )
       case "low":
-        return <Badge variant="secondary">Faible</Badge>
+        return <Badge className="bg-yellow-100 text-yellow-800 font-semibold px-3 py-1 border-2 border-yellow-300">Faible</Badge>
       default:
-        return <Badge variant="secondary">Inconnu</Badge>
+        return <Badge className="bg-gray-100 text-gray-800 font-semibold px-3 py-1 border-2 border-gray-300">Inconnu</Badge>
     }
   }
 
@@ -216,16 +219,20 @@ export function AlertsPanel() {
     }
   }
 
-  // Filtrer uniquement les alertes non lues et importantes (high ou critical)
-  const importantAlerts = alerts.filter((alert) => !alert.isRead && (alert.severity === "high" || alert.severity === "critical"))
+  // Filtrer uniquement les alertes non lues et importantes (medium, high ou critical)
+  const importantAlerts = alerts.filter((alert) => {
+    if (alert.isRead) return false
+    const severity = alert.severity?.toLowerCase() || ""
+    return severity === "medium" || severity === "high" || severity === "critical"
+  })
 
   if (loading) {
     return (
-      <Card className="border-gray-200/50 bg-white/80 backdrop-blur-sm">
-        <CardHeader className="bg-gradient-to-r from-orange-50 to-red-50 border-b border-gray-200/50">
+      <Card className="border-stone-200/50 bg-white/80 backdrop-blur-sm">
+        <CardHeader className="bg-gradient-to-r from-amber-50 to-red-50 border-b border-stone-200/50">
           <CardTitle className="flex items-center gap-2">
-            <div className="p-2 rounded-lg bg-orange-100">
-              <AlertTriangle className="h-5 w-5 text-orange-600" />
+            <div className="p-2 rounded-lg bg-amber-100">
+              <AlertTriangle className="h-5 w-5 text-amber-600" />
             </div>
             <span className="text-xl font-bold text-gray-900">Alertes Importantes</span>
           </CardTitle>
@@ -264,13 +271,13 @@ export function AlertsPanel() {
 
   return (
     <Card className="border-gray-200/50 shadow-lg bg-white/80 backdrop-blur-sm">
-      <CardHeader className="bg-gradient-to-r from-orange-50 to-red-50 border-b border-gray-200/50">
+      <CardHeader className="bg-gradient-to-r from-amber-50 to-red-50 border-b border-stone-200/50">
         <CardTitle className="flex items-center gap-2">
-          <div className="p-2 rounded-lg bg-orange-100">
-            <AlertTriangle className="h-5 w-5 text-orange-600" />
+          <div className="p-2 rounded-lg bg-amber-100">
+            <AlertTriangle className="h-5 w-5 text-amber-600" />
           </div>
           <span className="text-xl font-bold text-gray-900">Alertes Importantes</span>
-          <Badge variant="destructive" className="ml-auto font-semibold shadow-sm">
+          <Badge className="ml-auto font-semibold bg-red-600 text-white border-2 border-red-700 px-3 py-1">
             {importantAlerts.length}
           </Badge>
         </CardTitle>

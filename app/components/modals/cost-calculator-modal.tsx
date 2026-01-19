@@ -36,8 +36,8 @@ export default function CostCalculatorModal({ isOpen, onClose }: CostCalculatorM
       }, 0) || 0
 
     const totalIngredientsCost = baseIngredientsCost * Number.parseFloat(quantity)
-    const laborCost = 5 * Number.parseFloat(quantity) // 5€ par unité
-    const overheadCost = 2 * Number.parseFloat(quantity) // 2€ par unité
+    const laborCost = 5 * Number.parseFloat(quantity) // 5DT par unité
+    const overheadCost = 2 * Number.parseFloat(quantity) // 2DT par unité
     const totalCost = totalIngredientsCost + laborCost + overheadCost
 
     const marginPercentage = Number.parseFloat(margin)
@@ -117,32 +117,32 @@ export default function CostCalculatorModal({ isOpen, onClose }: CostCalculatorM
                 <div className="space-y-3">
                   <div className="flex justify-between items-center">
                     <span className="text-gray-600">Coût des ingrédients</span>
-                    <span className="font-medium">{costs.ingredientsCost.toFixed(2)}€</span>
+                    <span className="font-medium">{costs.ingredientsCost.toFixed(2)}DT</span>
                   </div>
 
                   <div className="flex justify-between items-center">
                     <span className="text-gray-600">Coût de main d'œuvre</span>
-                    <span className="font-medium">{costs.laborCost.toFixed(2)}€</span>
+                    <span className="font-medium">{costs.laborCost.toFixed(2)}DT</span>
                   </div>
 
                   <div className="flex justify-between items-center">
                     <span className="text-gray-600">Frais généraux</span>
-                    <span className="font-medium">{costs.overheadCost.toFixed(2)}€</span>
+                    <span className="font-medium">{costs.overheadCost.toFixed(2)}DT</span>
                   </div>
 
                   <div className="flex justify-between items-center pt-3 border-t">
                     <span className="font-semibold">Coût total</span>
-                    <span className="font-bold text-lg">{costs.totalCost.toFixed(2)}€</span>
+                    <span className="font-bold text-lg">{costs.totalCost.toFixed(2)}DT</span>
                   </div>
 
                   <div className="flex justify-between items-center bg-white rounded-lg p-3">
                     <span className="font-semibold text-blue-600">Prix de vente suggéré</span>
-                    <span className="font-bold text-xl text-blue-600">{costs.sellingPrice.toFixed(2)}€</span>
+                    <span className="font-bold text-xl text-blue-600">{costs.sellingPrice.toFixed(2)}DT</span>
                   </div>
 
                   <div className="flex justify-between items-center">
                     <span className="text-green-600 font-medium">Bénéfice net</span>
-                    <span className="font-bold text-green-600">{costs.profit.toFixed(2)}€</span>
+                    <span className="font-bold text-green-600">{costs.profit.toFixed(2)}DT</span>
                   </div>
 
                   <div className="flex justify-between items-center">

@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useIngredients, useCategories } from "@/contexts/data-context"
+import { useToast } from "@/hooks/use-toast"
 
 interface EditIngredientModalProps {
   isOpen: boolean
@@ -19,6 +20,7 @@ interface EditIngredientModalProps {
 export default function EditIngredientModal({ isOpen, onClose, ingredient }: EditIngredientModalProps) {
   const { updateIngredient, loading } = useIngredients()
   const { categories } = useCategories()
+  const { toast } = useToast()
 
   const [formData, setFormData] = useState({
     name: "",
@@ -47,23 +49,70 @@ export default function EditIngredientModal({ isOpen, onClose, ingredient }: Edi
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
-    try {
-      await updateIngredient({
-        ...ingredient,
-        ...formData,
-        pricePerUnit: Number.parseFloat(formData.pricePerUnit),
-        minStock: Number.parseInt(formData.minStock),
-        maxStock: Number.parseInt(formData.maxStock),
-        currentStock: Number.parseInt(formData.currentStock),
+    if (!ingredient) {
+      toast({
+        title: "Erreur",
+        description: "Ingrédient non trouvé",
+        variant: "destructive",
       })
+      return
+    }
+
+    try {
+      // Trouver la catégorie par son nom pour obtenir l'ID
+      const selectedCategory = categories.find((cat) => cat.name === formData.category)
+      const categoryId = selectedCategory?.id || ingredient.categoryId || 1
+
+      // Préparer les données pour l'API
+      const updateData = {
+        id: ingredient.id,
+        name: formData.name.trim(),
+        quantity: Number.parseInt(formData.currentStock) || 0, // L'API attend 'quantity', pas 'currentStock'
+        unit: formData.unit || ingredient.unit || "kg",
+        unitCost: Number.parseFloat(formData.pricePerUnit) || 0, // L'API attend 'unitCost', pas 'pricePerUnit'
+        minStock: Number.parseInt(formData.minStock) || 0,
+        maxStock: Number.parseInt(formData.maxStock) || 100,
+        categoryId: categoryId, // L'API attend 'categoryId', pas 'category'
+        // Conserver les champs existants avec valeurs par défaut
+        supplierId: ingredient.supplierId ?? null,
+        expiryDate: ingredient.expiryDate ?? null,
+        // Champs additionnels pour compatibilité
+        currentStock: Number.parseInt(formData.currentStock) || 0,
+        pricePerUnit: Number.parseFloat(formData.pricePerUnit) || 0,
+        category: formData.category,
+        categoryName: formData.category,
+        status: ingredient.status || "ok",
+        createdAt: ingredient.createdAt,
+        lastUpdated: ingredient.lastUpdated || new Date(),
+        updatedAt: ingredient.updatedAt || new Date(),
+      }
+
+      console.log("Updating ingredient:", updateData)
+
+      await updateIngredient(updateData as any)
+      
+      toast({
+        title: "Succès",
+        description: "Ingrédient modifié avec succès",
+      })
+      
       onClose()
     } catch (error) {
       console.error("Failed to update ingredient:", error)
+      toast({
+        title: "Erreur",
+        description: "Impossible de modifier l'ingrédient",
+        variant: "destructive",
+      })
     }
   }
 
   const handleChange = (field: string, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }))
+  }
+
+  if (!ingredient) {
+    return null
   }
 
   return (
@@ -116,7 +165,7 @@ export default function EditIngredientModal({ isOpen, onClose, ingredient }: Edi
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="pricePerUnit">Prix unitaire (€)</Label>
+              <Label htmlFor="pricePerUnit">Prix unitaire (DT)</Label>
               <Input
                 id="pricePerUnit"
                 type="number"

@@ -1,16 +1,29 @@
 import { NextResponse } from "next/server"
-import { prisma } from "@/lib/prisma"
+import { execute, query } from "@/lib/db"
 
 export async function GET() {
   try {
-    const ingredients = await prisma.ingredient.findMany({
-      include: {
-        category: true,
-      },
-      orderBy: {
-        name: "asc",
-      },
-    })
+    const ingredients = await query<
+      Array<{
+        id: number
+        name: string
+        quantity: number
+        unit: string
+        unitCost: number
+        minStock: number
+        maxStock: number
+        categoryId: number
+        expiryDate: Date | null
+        createdAt: Date
+        updatedAt: Date
+        categoryName: string
+      }>
+    >(
+      `SELECT i.*, c.name AS categoryName
+       FROM ingredients i
+       JOIN categories c ON c.id = i.categoryId
+       ORDER BY i.name ASC`
+    )
 
     const formattedIngredients = ingredients.map((ingredient) => {
       const stockPercentage = (ingredient.quantity / ingredient.maxStock) * 100
@@ -27,19 +40,23 @@ export async function GET() {
       }
 
       return {
-        id: ingredient.id,
+        id: Number(ingredient.id),
         name: ingredient.name,
-        quantity: ingredient.quantity,
+        quantity: Number(ingredient.quantity ?? 0),
+        currentStock: Number(ingredient.quantity ?? 0),
         unit: ingredient.unit,
-        unitCost: ingredient.unitCost,
-        minStock: ingredient.minStock,
-        maxStock: ingredient.maxStock,
-        categoryId: ingredient.categoryId,
-        categoryName: ingredient.category.name,
+        unitCost: Number(ingredient.unitCost ?? 0),
+        unitPrice: Number(ingredient.unitCost ?? 0),
+        pricePerUnit: Number(ingredient.unitCost ?? 0),
+        minStock: Number(ingredient.minStock ?? 0),
+        maxStock: Number(ingredient.maxStock ?? 100),
+        categoryId: Number(ingredient.categoryId ?? 0),
+        categoryName: ingredient.categoryName,
         expiryDate: ingredient.expiryDate,
         status,
         createdAt: ingredient.createdAt,
         updatedAt: ingredient.updatedAt,
+        lastUpdated: ingredient.updatedAt,
       }
     })
 
@@ -76,7 +93,10 @@ export async function POST(request: Request) {
     let categoryId = body.categoryId
 
     if (!categoryId) {
-      const firstCategory = await prisma.category.findFirst()
+      const categoryRows = await query<Array<{ id: number }>>(
+        "SELECT id FROM categories ORDER BY id ASC LIMIT 1"
+      )
+      const firstCategory = categoryRows[0]
       if (!firstCategory) {
         return NextResponse.json(
           { error: "Aucune catégorie trouvée. Veuillez créer une catégorie d'abord." },
@@ -86,10 +106,30 @@ export async function POST(request: Request) {
       categoryId = firstCategory.id
     }
 
+    // Récupérer le premier fournisseur si non fourni (ou en créer un par défaut)
+    let supplierId = body.supplierId
+    if (!supplierId) {
+      const supplierRows = await query<Array<{ id: number }>>(
+        "SELECT id FROM suppliers ORDER BY id ASC LIMIT 1"
+      )
+      const firstSupplier = supplierRows[0]
+      if (!firstSupplier) {
+        const supplierResult = await execute(
+          "INSERT INTO suppliers (name, contact, email, phone, address) VALUES (?, ?, ?, ?, ?)",
+          ["Fournisseur par défaut", "", "", "", ""]
+        )
+        supplierId = supplierResult.insertId
+      } else {
+        supplierId = firstSupplier.id
+      }
+    }
+
     // Vérifier que la catégorie existe
-    const category = await prisma.category.findUnique({
-      where: { id: categoryId },
-    })
+    const categoryRows = await query<Array<Record<string, unknown>>>(
+      "SELECT * FROM categories WHERE id = ?",
+      [categoryId]
+    )
+    const category = categoryRows[0]
 
     if (!category) {
       return NextResponse.json(
@@ -99,9 +139,11 @@ export async function POST(request: Request) {
     }
 
     // Vérifier si un ingrédient avec ce nom existe déjà
-    const existingIngredient = await prisma.ingredient.findUnique({
-      where: { name: body.name.trim() },
-    })
+    const existingRows = await query<Array<{ id: number }>>(
+      "SELECT id FROM ingredients WHERE name = ?",
+      [body.name.trim()]
+    )
+    const existingIngredient = existingRows[0]
 
     if (existingIngredient) {
       return NextResponse.json(
@@ -110,32 +152,51 @@ export async function POST(request: Request) {
       )
     }
 
-    const ingredient = await prisma.ingredient.create({
-      data: {
-        name: body.name.trim(),
-        quantity: Number(body.quantity) || 0,
-        unit: body.unit || "kg",
-        unitCost: Number(body.unitCost) || 0,
-        minStock: Number(body.minStock) || 0,
-        maxStock: Number(body.maxStock) || 100,
-        categoryId: Number(categoryId),
-        expiryDate: body.expiryDate ? new Date(body.expiryDate) : null,
-      } as any, // Type assertion to handle Prisma type inference
-      include: {
-        category: true,
-      },
-    })
+    const result = await execute(
+      "INSERT INTO ingredients (name, quantity, unit, unitCost, minStock, maxStock, categoryId, supplierId, expiryDate) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      [
+        body.name.trim(),
+        Number(body.quantity) || 0,
+        body.unit || "kg",
+        Number(body.unitCost) || 0,
+        Number(body.minStock) || 0,
+        Number(body.maxStock) || 100,
+        Number(categoryId),
+        Number(supplierId),
+        body.expiryDate ? new Date(body.expiryDate) : null,
+      ]
+    )
+
+    const ingredientRows = await query<
+      Array<{
+        id: number
+        name: string
+        quantity: number
+        unit: string
+        unitCost: number
+        minStock: number
+        maxStock: number
+        categoryId: number
+        expiryDate: Date | null
+        createdAt: Date
+        updatedAt: Date
+        categoryName: string
+      }>
+    >(
+      `SELECT i.*, c.name AS categoryName
+       FROM ingredients i
+       JOIN categories c ON c.id = i.categoryId
+       WHERE i.id = ?`,
+      [result.insertId]
+    )
+    const ingredient = ingredientRows[0]
 
     // Créer un mouvement de stock si quantité initiale > 0
     if (ingredient.quantity > 0) {
-      await prisma.stockMovement.create({
-        data: {
-          ingredientId: ingredient.id,
-          type: "in",
-          quantity: ingredient.quantity,
-          notes: "Stock initial",
-        },
-      })
+      await execute(
+        "INSERT INTO stock_movements (ingredientId, type, quantity, notes) VALUES (?, ?, ?, ?)",
+        [ingredient.id, "in", ingredient.quantity, "Stock initial"]
+      )
     }
 
     // Formater la réponse pour correspondre au format attendu par le contexte
@@ -153,7 +214,7 @@ export async function POST(request: Request) {
     }
 
     // Use the category we already fetched, or get it from the included relation
-    const categoryName = (ingredient as any).category?.name || category.name
+    const categoryName = ingredient.categoryName || (category as any).name
 
     const formattedIngredient = {
       id: ingredient.id,
@@ -179,40 +240,11 @@ export async function POST(request: Request) {
     return NextResponse.json(formattedIngredient, { status: 201 })
   } catch (error: any) {
     console.error("Error creating ingredient:", error)
-    console.error("Error details:", {
-      code: error?.code,
-      message: error?.message,
-      meta: error?.meta,
-      stack: error?.stack,
-    })
-    
-    // Handle Prisma unique constraint errors
-    if (error.code === "P2002") {
-      return NextResponse.json(
-        { 
-          error: "Un ingrédient avec ce nom existe déjà",
-          details: error.meta?.target || "name"
-        }, 
-        { status: 409 }
-      )
-    }
-
-    // Handle Prisma foreign key constraint errors
-    if (error.code === "P2003") {
-      return NextResponse.json(
-        { 
-          error: "La catégorie spécifiée n'existe pas",
-          details: error.meta?.field_name || "categoryId"
-        }, 
-        { status: 400 }
-      )
-    }
-
     return NextResponse.json(
-      { 
+      {
         error: "Failed to create ingredient",
-        details: error?.message || "Unknown error"
-      }, 
+        details: error?.message || "Unknown error",
+      },
       { status: 500 }
     )
   }

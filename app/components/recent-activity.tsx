@@ -82,7 +82,7 @@ export default function RecentActivity() {
             id: `order-${order.id}`,
             type: "order",
             title: `Commande ${order.orderNumber}`,
-            description: `${order.clientName} - ${order.totalAmount.toFixed(2)}€`,
+            description: `${order.clientName} - ${order.totalAmount.toFixed(2)}DT`,
             timestamp: order.orderDate,
             icon: ShoppingCart,
             color: "text-blue-600",
@@ -170,7 +170,7 @@ export default function RecentActivity() {
           </Badge>
         )
       case "alert":
-        return <Badge variant="destructive">Alerte</Badge>
+        return <Badge className="bg-red-600 text-white font-semibold px-2 py-1 border-2 border-red-700">Alerte</Badge>
       default:
         return <Badge variant="outline">Activité</Badge>
     }

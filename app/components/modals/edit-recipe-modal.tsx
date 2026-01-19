@@ -18,7 +18,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card, CardContent } from "@/components/ui/card"
 import { Plus, X } from "lucide-react"
-import { useRecipes, useIngredients } from "@/contexts/data-context"
+import { useRecipes, useIngredients, useCategories } from "@/contexts/data-context"
 import { toast } from "@/hooks/use-toast"
 
 interface EditRecipeModalProps {
@@ -30,6 +30,7 @@ interface EditRecipeModalProps {
 export default function EditRecipeModal({ isOpen, onClose, recipe }: EditRecipeModalProps) {
   const { updateRecipe } = useRecipes()
   const { ingredients } = useIngredients()
+  const { categories } = useCategories()
   const [loading, setLoading] = useState(false)
 
   const [formData, setFormData] = useState({
@@ -63,19 +64,6 @@ export default function EditRecipeModal({ isOpen, onClose, recipe }: EditRecipeM
       })
     }
   }, [recipe, isOpen])
-
-  const categories = [
-    "Viennoiseries",
-    "Pains",
-    "Pâtisseries",
-    "Gâteaux",
-    "Tartes",
-    "Biscuits",
-    "Chocolats",
-    "Confiseries",
-    "Glaces",
-    "Autres",
-  ]
 
   const addIngredient = () => {
     setFormData({
@@ -143,22 +131,39 @@ export default function EditRecipeModal({ isOpen, onClose, recipe }: EditRecipeM
         }
       })
 
+      // Trouver la catégorie par son nom pour obtenir l'ID
+      const selectedCategory = categories?.find((cat) => cat.name === formData.category)
+      const categoryId = selectedCategory?.id || recipe.categoryId || 1
+
+      console.log("Updating recipe:", {
+        recipeId: recipe.id,
+        name: formData.name.trim(),
+        categoryId,
+        preparationTime: Number.parseInt(formData.prepTime) || 0,
+        cookingTime: Number.parseInt(formData.cookTime) || 0,
+        servings: Number.parseInt(formData.servings) || 1,
+        price,
+        cost: totalCost,
+      })
+
       await updateRecipe({
         ...recipe,
         name: formData.name.trim(),
         category: formData.category,
         categoryName: formData.category,
-        categoryId: recipe.categoryId || 1,
+        categoryId: categoryId,
         ingredients: mappedIngredients,
         instructions: formData.instructions.trim(),
-        prepTime: Number.parseInt(formData.prepTime) || 0,
-        cookTime: Number.parseInt(formData.cookTime) || 0,
+        preparationTime: Number.parseInt(formData.prepTime) || 0, // L'API attend 'preparationTime'
+        cookingTime: Number.parseInt(formData.cookTime) || 0, // L'API attend 'cookingTime'
+        prepTime: Number.parseInt(formData.prepTime) || 0, // Pour compatibilité
+        cookTime: Number.parseInt(formData.cookTime) || 0, // Pour compatibilité
         servings: Number.parseInt(formData.servings) || 1,
         cost: totalCost,
         price: price,
         status: formData.status as "active" | "inactive" | "draft",
         difficulty: recipe.difficulty || "medium",
-        description: recipe.description,
+        description: recipe.description || formData.instructions.trim(),
         createdAt: recipe.createdAt,
         lastUpdated: new Date(),
       } as any)
@@ -216,9 +221,9 @@ export default function EditRecipeModal({ isOpen, onClose, recipe }: EditRecipeM
                     <SelectValue placeholder="Sélectionner une catégorie" />
                   </SelectTrigger>
                   <SelectContent>
-                    {categories.map((category) => (
-                      <SelectItem key={category} value={category}>
-                        {category}
+                    {categories?.map((category) => (
+                      <SelectItem key={category.id} value={category.name}>
+                        {category.name}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -352,10 +357,10 @@ export default function EditRecipeModal({ isOpen, onClose, recipe }: EditRecipeM
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                   <div>
                     <Label>Coût total calculé</Label>
-                    <div className="text-lg font-semibold text-red-600">{totalCost.toFixed(2)}€</div>
+                    <div className="text-lg font-semibold text-red-600">{totalCost.toFixed(2)}DT</div>
                   </div>
                   <div>
-                    <Label htmlFor="price">Prix de vente (€)</Label>
+                    <Label htmlFor="price">Prix de vente (DT)</Label>
                     <Input
                       id="price"
                       type="number"
@@ -376,7 +381,7 @@ export default function EditRecipeModal({ isOpen, onClose, recipe }: EditRecipeM
                   <div>
                     <Label>Bénéfice par portion</Label>
                     <div className="text-lg font-semibold text-blue-600">
-                      {((price - totalCost) / (Number.parseInt(formData.servings) || 1)).toFixed(2)}€
+                      {((price - totalCost) / (Number.parseInt(formData.servings) || 1)).toFixed(2)}DT
                     </div>
                   </div>
                 </div>

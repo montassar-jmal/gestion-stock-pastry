@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useToast } from "@/hooks/use-toast"
-import { useCategories, useIngredients } from "@/contexts/data-context"
+import { useIngredients } from "@/contexts/data-context"
 import { Loader2 } from "lucide-react"
 
 interface AddIngredientModalProps {
@@ -19,13 +19,11 @@ interface AddIngredientModalProps {
 
 export default function AddIngredientModal({ isOpen, onClose }: AddIngredientModalProps) {
   const { toast } = useToast()
-  const { categories } = useCategories()
   const { addIngredient } = useIngredients()
 
   const [loading, setLoading] = useState(false)
   const [formData, setFormData] = useState({
     name: "",
-    categoryId: "",
     quantity: "",
     unit: "kg",
     minStock: "",
@@ -38,12 +36,8 @@ export default function AddIngredientModal({ isOpen, onClose }: AddIngredientMod
     setLoading(true)
 
     try {
-      // Récupérer le premier catégorie si disponible
-      const defaultCategoryId = categories && categories.length > 0 ? categories[0].id : undefined
-
       const ingredientData: any = {
         name: formData.name || "",
-        categoryId: formData.categoryId ? Number.parseInt(formData.categoryId) : (defaultCategoryId || 1),
         quantity: formData.quantity ? Number.parseFloat(formData.quantity) : 0,
         unit: formData.unit,
         unitCost: formData.price ? Number.parseFloat(formData.price) : 0,
@@ -59,7 +53,6 @@ export default function AddIngredientModal({ isOpen, onClose }: AddIngredientMod
 
       setFormData({
         name: "",
-        categoryId: "",
         quantity: "",
         unit: "kg",
         minStock: "",
@@ -95,26 +88,6 @@ export default function AddIngredientModal({ isOpen, onClose }: AddIngredientMod
               placeholder="Ex: Farine T55"
             />
           </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="category">Catégorie</Label>
-            <Select
-              value={formData.categoryId}
-              onValueChange={(value) => setFormData({ ...formData, categoryId: value })}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Sélectionner une catégorie" />
-              </SelectTrigger>
-              <SelectContent>
-                {categories?.map((cat) => (
-                  <SelectItem key={cat.id} value={cat.id.toString()}>
-                    {cat.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
@@ -160,7 +133,7 @@ export default function AddIngredientModal({ isOpen, onClose }: AddIngredientMod
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="price">Prix (€)</Label>
+              <Label htmlFor="price">Prix (DT)</Label>
               <Input
                 id="price"
                 type="number"

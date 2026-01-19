@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useToast } from "@/hooks/use-toast"
 import { useRecipes, useIngredients, useCategories } from "@/contexts/data-context"
-import { Loader2, Plus, X } from "lucide-react"
+import { Loader2, Plus, X, Image as ImageIcon } from "lucide-react"
 
 interface AddRecipeModalProps {
   isOpen: boolean
@@ -25,12 +25,17 @@ export default function AddRecipeModal({ isOpen, onClose }: AddRecipeModalProps)
   const { categories } = useCategories()
 
   const [loading, setLoading] = useState(false)
+  const [uploadingImage, setUploadingImage] = useState(false)
+  const [imagePreview, setImagePreview] = useState<string | null>(null)
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [formData, setFormData] = useState({
     name: "",
     description: "",
+    categoryId: "",
     preparationTime: "",
     cookingTime: "",
     servings: "",
+    imageUrl: "",
   })
 
   const [recipeIngredients, setRecipeIngredients] = useState<Array<{ ingredientId: string; quantity: string }>>([
@@ -50,8 +55,10 @@ export default function AddRecipeModal({ isOpen, onClose }: AddRecipeModalProps)
           quantity: Number.parseFloat(ri.quantity),
         }))
 
-      // Récupérer la première catégorie si disponible
-      const defaultCategoryId = categories && categories.length > 0 ? categories[0].id : 1
+      // Récupérer la catégorie sélectionnée ou la première disponible
+      const selectedCategoryId = formData.categoryId 
+        ? Number.parseInt(formData.categoryId)
+        : (categories && categories.length > 0 ? categories[0].id : 1)
 
       await addRecipe({
         name: formData.name || "",
@@ -59,7 +66,8 @@ export default function AddRecipeModal({ isOpen, onClose }: AddRecipeModalProps)
         preparationTime: formData.preparationTime ? Number.parseInt(formData.preparationTime) : 0,
         cookingTime: formData.cookingTime ? Number.parseInt(formData.cookingTime) : 0,
         servings: formData.servings ? Number.parseInt(formData.servings) : 1,
-        categoryId: defaultCategoryId,
+        categoryId: selectedCategoryId,
+        imageUrl: formData.imageUrl || undefined,
         ingredients: ingredientsData.length > 0 ? ingredientsData : [],
       } as any)
 
@@ -71,10 +79,14 @@ export default function AddRecipeModal({ isOpen, onClose }: AddRecipeModalProps)
       setFormData({
         name: "",
         description: "",
+        categoryId: "",
         preparationTime: "",
         cookingTime: "",
         servings: "",
+        imageUrl: "",
       })
+      setImagePreview(null)
+      setSelectedFile(null)
       setRecipeIngredients([{ ingredientId: "", quantity: "" }])
       onClose()
     } catch (error) {
@@ -100,6 +112,71 @@ export default function AddRecipeModal({ isOpen, onClose }: AddRecipeModalProps)
     const updated = [...recipeIngredients]
     updated[index] = { ...updated[index], [field]: value }
     setRecipeIngredients(updated)
+  }
+
+  const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    // Vérifier le type de fichier
+    if (!file.type.startsWith("image/")) {
+      toast({
+        title: "Erreur",
+        description: "Veuillez sélectionner un fichier image",
+        variant: "destructive",
+      })
+      return
+    }
+
+    // Vérifier la taille (max 5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      toast({
+        title: "Erreur",
+        description: "L'image ne doit pas dépasser 5MB",
+        variant: "destructive",
+      })
+      return
+    }
+
+    setSelectedFile(file)
+    setUploadingImage(true)
+
+    try {
+      // Créer un FormData pour l'upload
+      const uploadFormData = new FormData()
+      uploadFormData.append("file", file)
+
+      // Uploader l'image
+      const response = await fetch("/api/upload", {
+        method: "POST",
+        body: uploadFormData,
+      })
+
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.error || "Erreur lors de l'upload")
+      }
+
+      const result = await response.json()
+      setFormData({ ...formData, imageUrl: result.imageUrl })
+      setImagePreview(result.imageUrl)
+    } catch (error: any) {
+      console.error("Error uploading image:", error)
+      toast({
+        title: "Erreur",
+        description: error?.message || "Impossible d'uploader l'image",
+        variant: "destructive",
+      })
+      setSelectedFile(null)
+    } finally {
+      setUploadingImage(false)
+    }
+  }
+
+  const removeImage = () => {
+    setFormData({ ...formData, imageUrl: "" })
+    setImagePreview(null)
+    setSelectedFile(null)
   }
 
   return (
@@ -129,6 +206,82 @@ export default function AddRecipeModal({ isOpen, onClose }: AddRecipeModalProps)
               placeholder="Description de la recette..."
               rows={3}
             />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="image">Image</Label>
+            <div className="space-y-2">
+              <Input
+                id="image"
+                type="file"
+                accept="image/*"
+                onChange={handleImageChange}
+                disabled={uploadingImage}
+                className="cursor-pointer"
+              />
+              {uploadingImage && (
+                <div className="flex items-center justify-center p-4 border rounded-lg bg-gray-50">
+                  <Loader2 className="h-5 w-5 animate-spin text-blue-500 mr-2" />
+                  <span className="text-sm text-gray-600">Upload en cours...</span>
+                </div>
+              )}
+              {imagePreview && !uploadingImage && (
+                <div className="relative w-full h-48 border rounded-lg overflow-hidden bg-gray-100">
+                  <img
+                    src={imagePreview}
+                    alt="Aperçu"
+                    className="w-full h-full object-cover"
+                    onError={() => {
+                      setImagePreview(null)
+                      setFormData({ ...formData, imageUrl: "" })
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    className="absolute top-2 right-2"
+                    onClick={removeImage}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              )}
+              {!imagePreview && !uploadingImage && (
+                <div className="flex items-center justify-center w-full h-32 border-2 border-dashed border-gray-300 rounded-lg bg-gray-50">
+                  <div className="text-center">
+                    <ImageIcon className="h-8 w-8 text-gray-400 mx-auto mb-2" />
+                    <p className="text-sm text-gray-500">Aucune image sélectionnée</p>
+                    <p className="text-xs text-gray-400 mt-1">Cliquez sur "Choisir un fichier" ci-dessus</p>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="category">Catégorie</Label>
+            <Select
+              value={formData.categoryId}
+              onValueChange={(value) => setFormData({ ...formData, categoryId: value })}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Sélectionner une catégorie" />
+              </SelectTrigger>
+              <SelectContent>
+                {categories && categories.length > 0 ? (
+                  categories.map((category) => (
+                    <SelectItem key={category.id} value={category.id.toString()}>
+                      {category.name}
+                    </SelectItem>
+                  ))
+                ) : (
+                  <SelectItem value="" disabled>
+                    Aucune catégorie disponible
+                  </SelectItem>
+                )}
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="grid grid-cols-3 gap-4">

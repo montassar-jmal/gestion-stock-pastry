@@ -4,6 +4,7 @@ import { Inter } from "next/font/google"
 import "./globals.css"
 import { DataProvider } from "@/contexts/data-context"
 import { AuthProvider } from "@/hooks/use-auth"
+import { CartProvider } from "@/contexts/cart-context"
 import { Toaster } from "@/components/ui/toaster"
 
 const inter = Inter({ subsets: ["latin"] })
@@ -23,10 +24,12 @@ export default function RootLayout({
     <html lang="fr">
       <body className={inter.className}>
         <AuthProvider>
-        <DataProvider>
-          {children}
-          <Toaster />
-        </DataProvider>
+          <DataProvider>
+            <CartProvider>
+              {children}
+              <Toaster />
+            </CartProvider>
+          </DataProvider>
         </AuthProvider>
       </body>
     </html>

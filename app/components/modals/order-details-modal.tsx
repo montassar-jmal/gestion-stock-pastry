@@ -300,17 +300,17 @@ export default function OrderDetailsModal({ isOpen, onClose, orderId }: OrderDet
                 <CardContent className="space-y-3">
                   <div className="flex justify-between">
                     <span className="text-gray-600">Sous-total:</span>
-                    <span className="font-medium">{(order.totalAmount * 0.8).toFixed(2)}€</span>
+                    <span className="font-medium">{((Number(order.totalAmount) || 0) * 0.8).toFixed(2)}DT</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-600">TVA (20%):</span>
-                    <span className="font-medium">{(order.totalAmount * 0.2).toFixed(2)}€</span>
+                    <span className="font-medium">{((Number(order.totalAmount) || 0) * 0.2).toFixed(2)}DT</span>
                   </div>
                   <div className="flex justify-between border-t pt-2">
                     <span className="font-semibold">Total:</span>
                     <div className="flex items-center space-x-1">
                       <Euro className="h-4 w-4" />
-                      <span className="font-bold text-lg">{order.totalAmount.toFixed(2)}€</span>
+                      <span className="font-bold text-lg">{(Number(order.totalAmount) || 0).toFixed(2)}DT</span>
                     </div>
                   </div>
                 </CardContent>
@@ -348,19 +348,23 @@ export default function OrderDetailsModal({ isOpen, onClose, orderId }: OrderDet
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {order.items.map((item: any, index: number) => (
-                      <TableRow key={index}>
-                        <TableCell className="font-medium">{item.recipeName}</TableCell>
-                        <TableCell>{item.quantity}</TableCell>
-                        <TableCell>{item.unitPrice.toFixed(2)}€</TableCell>
-                        <TableCell className="font-semibold">{item.totalPrice.toFixed(2)}€</TableCell>
-                      </TableRow>
-                    ))}
+                    {order.items.map((item: any, index: number) => {
+                      const unitPrice = Number(item.unitPrice ?? item.price ?? 0) || 0
+                      const totalPrice = Number(item.totalPrice ?? (unitPrice * (Number(item.quantity) || 0))) || 0
+                      return (
+                        <TableRow key={index}>
+                          <TableCell className="font-medium">{item.recipeName}</TableCell>
+                          <TableCell>{item.quantity}</TableCell>
+                          <TableCell>{unitPrice.toFixed(2)}DT</TableCell>
+                          <TableCell className="font-semibold">{totalPrice.toFixed(2)}DT</TableCell>
+                        </TableRow>
+                      )
+                    })}
                     <TableRow className="border-t-2">
                       <TableCell colSpan={3} className="font-bold">
                         Total
                       </TableCell>
-                      <TableCell className="font-bold text-lg">{order.totalAmount.toFixed(2)}€</TableCell>
+                      <TableCell className="font-bold text-lg">{(Number(order.totalAmount) || 0).toFixed(2)}DT</TableCell>
                     </TableRow>
                   </TableBody>
                 </Table>

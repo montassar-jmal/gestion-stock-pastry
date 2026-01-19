@@ -26,7 +26,7 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
     companyAddress: "123 Rue de la Boulangerie, 75001 Paris",
     companyPhone: "01.23.45.67.89",
     companyEmail: "contact@mapatisserie.fr",
-    currency: "EUR",
+    currency: "TND",
     timezone: "Europe/Paris",
     language: "fr",
 
@@ -181,7 +181,7 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="EUR">Euro (€)</SelectItem>
+                        <SelectItem value="TND">Dinar tunisien (DT)</SelectItem>
                         <SelectItem value="USD">Dollar ($)</SelectItem>
                         <SelectItem value="GBP">Livre (£)</SelectItem>
                       </SelectContent>

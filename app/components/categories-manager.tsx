@@ -135,19 +135,21 @@ export default function CategoriesManager() {
     setIsSubmitting(true)
 
     try {
-      await deleteCategory(selectedCategory.id)
+      const result = await deleteCategory(selectedCategory.id)
 
       toast({
         title: "Succès",
-        description: "Catégorie supprimée avec succès",
+        description: result?.warning || result?.message || "Catégorie supprimée avec succès",
+        duration: result?.warning ? 6000 : 3000,
       })
 
       setIsDeleteDialogOpen(false)
       setSelectedCategory(null)
-    } catch (error) {
+    } catch (error: any) {
+      console.error("Failed to delete category:", error)
       toast({
         title: "Erreur",
-        description: "Impossible de supprimer la catégorie",
+        description: error?.message || "Impossible de supprimer la catégorie",
         variant: "destructive",
       })
     } finally {

@@ -204,9 +204,9 @@ export default function InventoryAdjustmentModal({
                       <div>
                         <p className="font-medium">Statut</p>
                         {selectedIngredient.currentStock <= selectedIngredient.minStock ? (
-                          <Badge className="bg-red-100 text-red-800">Stock faible</Badge>
+                          <Badge className="bg-red-600 text-white font-semibold px-2 py-1 border-2 border-red-700">Stock faible</Badge>
                         ) : (
-                          <Badge className="bg-green-100 text-green-800">Stock OK</Badge>
+                          <Badge className="bg-green-600 text-white font-semibold px-2 py-1 border-2 border-green-700">Stock OK</Badge>
                         )}
                       </div>
                     </div>
@@ -268,8 +268,8 @@ export default function InventoryAdjustmentModal({
                         <Badge
                           className={
                             newStock <= selectedIngredient.minStock
-                              ? "bg-red-100 text-red-800"
-                              : "bg-green-100 text-green-800"
+                              ? "bg-red-600 text-white font-semibold px-2 py-1 border-2 border-red-700"
+                              : "bg-green-600 text-white font-semibold px-2 py-1 border-2 border-green-700"
                           }
                         >
                           {newStock.toFixed(2)} {selectedIngredient.unit}

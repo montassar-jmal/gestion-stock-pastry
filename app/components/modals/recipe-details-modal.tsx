@@ -9,6 +9,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { ChefHat, Clock, Package, Edit, Trash2, Copy } from "lucide-react"
 import { useRecipes, useIngredients } from "@/contexts/data-context"
+import { useToast } from "@/hooks/use-toast"
+import EditRecipeModal from "./edit-recipe-modal"
 
 interface RecipeDetailsModalProps {
   isOpen: boolean
@@ -17,9 +19,13 @@ interface RecipeDetailsModalProps {
 }
 
 export default function RecipeDetailsModal({ isOpen, onClose, recipeId }: RecipeDetailsModalProps) {
-  const { recipes, deleteRecipe } = useRecipes()
+  const { recipes, deleteRecipe, addRecipe } = useRecipes()
   const { ingredients } = useIngredients()
+  const { toast } = useToast()
   const [activeTab, setActiveTab] = useState("overview")
+  const [isDeleting, setIsDeleting] = useState(false)
+  const [isDuplicating, setIsDuplicating] = useState(false)
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false)
 
   const recipe = recipes.find((r) => r.id === (typeof recipeId === 'string' ? Number.parseInt(recipeId) : recipeId))
 
@@ -36,7 +42,17 @@ export default function RecipeDetailsModal({ isOpen, onClose, recipeId }: Recipe
     recipe.ingredients.forEach((recipeIngredient) => {
       const ingredient = getIngredientDetails(recipeIngredient.ingredientId)
       if (ingredient) {
-        const availablePortions = Math.floor(ingredient.currentStock / recipeIngredient.quantity)
+        const quantityNeeded = Number(recipeIngredient.quantity)
+        if (!Number.isFinite(quantityNeeded) || quantityNeeded <= 0) {
+          minPortions = 0
+          return
+        }
+        const availableStock = Number(ingredient.currentStock)
+        if (!Number.isFinite(availableStock)) {
+          minPortions = 0
+          return
+        }
+        const availablePortions = Math.floor(availableStock / quantityNeeded)
         minPortions = Math.min(minPortions, availablePortions)
       }
     })
@@ -45,19 +61,129 @@ export default function RecipeDetailsModal({ isOpen, onClose, recipeId }: Recipe
   }
 
   const availablePortions = calculateAvailablePortions()
-  const marginPercentage = recipe.price > 0 ? ((recipe.price - recipe.cost) / recipe.price) * 100 : 0
 
-  const handleDuplicate = () => {
-    // Logic to duplicate recipe
-    console.log("Duplicate recipe:", recipe.id)
+  // Calculer le coût réel basé sur les ingrédients
+  const calculateActualCost = () => {
+    let totalCost = 0
+    recipe.ingredients.forEach((recipeIngredient) => {
+      const ingredient = getIngredientDetails(recipeIngredient.ingredientId)
+      if (ingredient) {
+        const unitPrice = ingredient.unitPrice || ingredient.pricePerUnit || ingredient.unitCost || 0
+        const quantity = Number(recipeIngredient.quantity) || 0
+        totalCost += unitPrice * quantity
+      }
+    })
+    return totalCost
+  }
+
+  const actualCost = calculateActualCost()
+  const servings = Number(recipe.servings) || 1
+  const costPerServing = servings > 0 ? actualCost / servings : actualCost
+  
+  // Utiliser le prix par portion si disponible, sinon utiliser le prix total divisé par les portions
+  const pricePerServing = recipe.pricePerServing || (servings > 0 ? recipe.price / servings : recipe.price)
+  const totalPrice = pricePerServing * servings
+  
+  // Calculer la marge basée sur le prix par portion
+  const marginPercentage = pricePerServing > 0 ? ((pricePerServing - costPerServing) / pricePerServing) * 100 : 0
+  const unitMargin = pricePerServing - costPerServing
+
+  const handleDuplicate = async () => {
+    if (!recipe) return
+
+    setIsDuplicating(true)
+    try {
+      // Générer un nom unique pour la recette dupliquée
+      let duplicatedName = `${recipe.name} (Copie)`
+      let counter = 1
+      
+      // Vérifier si le nom existe déjà et générer un nom unique
+      while (recipes.some((r) => r.name === duplicatedName)) {
+        counter++
+        duplicatedName = `${recipe.name} (Copie ${counter})`
+      }
+      
+      // Trouver la catégorie par son nom pour obtenir l'ID
+      const selectedCategory = recipe.categoryId || 1
+      
+      // Préparer les ingrédients
+      const mappedIngredients = recipe.ingredients.map((ri) => ({
+        ingredientId: typeof ri.ingredientId === 'string' ? Number.parseInt(ri.ingredientId) : ri.ingredientId,
+        quantity: Number(ri.quantity) || 0,
+        unit: ri.unit || 'kg',
+      }))
+
+      await addRecipe({
+        name: duplicatedName,
+        description: recipe.description || undefined,
+        preparationTime: recipe.prepTime || recipe.preparationTime || 0,
+        cookingTime: recipe.cookTime || 0,
+        servings: recipe.servings || 1,
+        categoryId: selectedCategory,
+        imageUrl: recipe.imageUrl || undefined,
+        ingredients: mappedIngredients,
+      } as any)
+
+      toast({
+        title: "Succès",
+        description: `Recette "${duplicatedName}" créée avec succès`,
+      })
+      
+      // Ne pas fermer le modal, laisser l'utilisateur voir le résultat
+    } catch (error: any) {
+      console.error("Failed to duplicate recipe:", error)
+      toast({
+        title: "Erreur",
+        description: error?.message || "Impossible de dupliquer la recette",
+        variant: "destructive",
+      })
+    } finally {
+      setIsDuplicating(false)
+    }
+  }
+
+  const handleEdit = () => {
+    setIsEditModalOpen(true)
   }
 
   const handleDelete = async () => {
+    const confirmMessage = `Êtes-vous sûr de vouloir supprimer la recette "${recipe.name}" ?\n\n` +
+      `Cette action est irréversible. Si cette recette est utilisée dans des commandes, ` +
+      `elle sera automatiquement retirée de ces commandes et les totaux seront recalculés.`
+    
+    if (!confirm(confirmMessage)) {
+      return
+    }
+
+    setIsDeleting(true)
     try {
+      const response = await fetch(`/api/recipes/${recipe.id}`, { method: "DELETE" })
+      
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.error || errorData.details || "Impossible de supprimer la recette")
+      }
+
+      const result = await response.json()
+      
+      // Mettre à jour le contexte local
       await deleteRecipe(recipe.id)
+      
+      toast({
+        title: "Succès",
+        description: result.warning || "Recette supprimée avec succès",
+        duration: result.warning ? 6000 : 3000,
+      })
       onClose()
-    } catch (error) {
+    } catch (error: any) {
       console.error("Failed to delete recipe:", error)
+      toast({
+        title: "Erreur",
+        description: error?.message || "Impossible de supprimer la recette",
+        variant: "destructive",
+      })
+    } finally {
+      setIsDeleting(false)
     }
   }
 
@@ -74,13 +200,30 @@ export default function RecipeDetailsModal({ isOpen, onClose, recipeId }: Recipe
               </Badge>
             </div>
             <div className="flex items-center space-x-2">
-              <Button variant="outline" size="sm" onClick={handleDuplicate}>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={handleDuplicate}
+                disabled={isDuplicating}
+                title="Dupliquer la recette"
+              >
                 <Copy className="h-4 w-4" />
               </Button>
-              <Button variant="outline" size="sm">
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={handleEdit}
+                title="Modifier la recette"
+              >
                 <Edit className="h-4 w-4" />
               </Button>
-              <Button variant="destructive" size="sm" onClick={handleDelete}>
+              <Button 
+                variant="destructive" 
+                size="sm" 
+                onClick={handleDelete} 
+                disabled={isDeleting}
+                title="Supprimer la recette"
+              >
                 <Trash2 className="h-4 w-4" />
               </Button>
             </div>
@@ -138,15 +281,15 @@ export default function RecipeDetailsModal({ isOpen, onClose, recipeId }: Recipe
                   <CardContent className="space-y-3">
                     <div className="flex justify-between">
                       <span className="text-gray-600">Coût de production:</span>
-                      <span className="font-medium text-red-600">{recipe.cost.toFixed(2)}€</span>
+                      <span className="font-medium text-red-600">{actualCost.toFixed(2)}DT</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-gray-600">Prix de vente:</span>
-                      <span className="font-medium text-green-600">{recipe.price.toFixed(2)}€</span>
+                      <span className="font-medium text-green-600">{totalPrice.toFixed(2)}DT</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-gray-600">Marge unitaire:</span>
-                      <span className="font-medium">{(recipe.price - recipe.cost).toFixed(2)}€</span>
+                      <span className="font-medium">{unitMargin.toFixed(2)}DT</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-gray-600">Marge (%):</span>
@@ -159,7 +302,11 @@ export default function RecipeDetailsModal({ isOpen, onClose, recipeId }: Recipe
                     <div className="pt-2 border-t">
                       <div className="flex justify-between">
                         <span className="text-gray-600">Coût par portion:</span>
-                        <span className="font-medium">{(recipe.cost / recipe.servings).toFixed(2)}€</span>
+                        <span className="font-medium">{costPerServing.toFixed(2)}DT</span>
+                      </div>
+                      <div className="flex justify-between mt-1">
+                        <span className="text-gray-600">Prix par portion:</span>
+                        <span className="font-medium text-green-600">{pricePerServing.toFixed(2)}DT</span>
                       </div>
                     </div>
                   </CardContent>
@@ -214,15 +361,23 @@ export default function RecipeDetailsModal({ isOpen, onClose, recipeId }: Recipe
                       return (
                         <div
                           key={index}
-                          className={`flex items-center justify-between p-3 border rounded-lg ${
-                            isAvailable ? "border-green-200 bg-green-50" : "border-red-200 bg-red-50"
+                          className={`flex items-center justify-between p-3 border-2 rounded-lg ${
+                            isAvailable 
+                              ? "border-green-300 bg-green-50" 
+                              : "border-red-400 bg-red-100"
                           }`}
                         >
                           <div className="flex items-center space-x-3">
-                            <div className={`w-3 h-3 rounded-full ${isAvailable ? "bg-green-500" : "bg-red-500"}`} />
+                            <div className={`w-4 h-4 rounded-full ${isAvailable ? "bg-green-600" : "bg-red-600"}`} />
                             <div>
-                              <p className="font-medium">{ingredient ? ingredient.name : "Ingrédient inconnu"}</p>
-                              <p className="text-sm text-gray-600">
+                              <p className={`font-semibold ${
+                                isAvailable ? "text-green-900" : "text-red-900"
+                              }`}>
+                                {ingredient ? ingredient.name : "Ingrédient inconnu"}
+                              </p>
+                              <p className={`text-sm font-medium ${
+                                isAvailable ? "text-green-700" : "text-red-700"
+                              }`}>
                                 {needed} {recipeIngredient.unit}
                               </p>
                             </div>
@@ -232,7 +387,9 @@ export default function RecipeDetailsModal({ isOpen, onClose, recipeId }: Recipe
                               Stock: {available} {ingredient?.unit || recipeIngredient.unit}
                             </p>
                             {ingredient && (
-                              <p className="text-xs text-gray-500">{(needed * ingredient.pricePerUnit).toFixed(2)}€</p>
+                              <p className="text-xs text-gray-500">
+                                {((needed * (ingredient.unitPrice || ingredient.pricePerUnit || ingredient.unitCost || 0))).toFixed(2)}DT
+                              </p>
                             )}
                           </div>
                         </div>
@@ -272,16 +429,16 @@ export default function RecipeDetailsModal({ isOpen, onClose, recipeId }: Recipe
                     <div className="pt-4 space-y-2">
                       <div className="flex justify-between">
                         <span className="text-gray-600">Revenus (10 portions):</span>
-                        <span className="font-medium text-green-600">{(recipe.price * 10).toFixed(2)}€</span>
+                        <span className="font-medium text-green-600">{(pricePerServing * 10).toFixed(2)}DT</span>
                       </div>
                       <div className="flex justify-between">
                         <span className="text-gray-600">Coûts (10 portions):</span>
-                        <span className="font-medium text-red-600">{(recipe.cost * 10).toFixed(2)}€</span>
+                        <span className="font-medium text-red-600">{(costPerServing * 10).toFixed(2)}DT</span>
                       </div>
                       <div className="flex justify-between border-t pt-2">
                         <span className="text-gray-600">Bénéfice (10 portions):</span>
                         <span className="font-bold text-blue-600">
-                          {((recipe.price - recipe.cost) * 10).toFixed(2)}€
+                          {(unitMargin * 10).toFixed(2)}DT
                         </span>
                       </div>
                     </div>
@@ -322,6 +479,15 @@ export default function RecipeDetailsModal({ isOpen, onClose, recipeId }: Recipe
           </ScrollArea>
         </Tabs>
       </DialogContent>
+
+      {/* Edit Recipe Modal */}
+      <EditRecipeModal
+        isOpen={isEditModalOpen}
+        onClose={() => {
+          setIsEditModalOpen(false)
+        }}
+        recipe={recipe}
+      />
     </Dialog>
   )
 }

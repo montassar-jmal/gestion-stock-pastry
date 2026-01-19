@@ -38,6 +38,11 @@ export default function RecipeManager() {
 
   // Calculate recipe costs and availability dynamically
   const enrichedRecipes = useMemo(() => {
+    const getUnitPrice = (ingredient: any) => {
+      const value = ingredient?.pricePerUnit ?? ingredient?.unitPrice ?? ingredient?.unitCost ?? 0
+      return Number.isFinite(value) ? Number(value) : 0
+    }
+
     return recipes.map((recipe) => {
       let totalCost = 0
       let canMake = true
@@ -47,32 +52,52 @@ export default function RecipeManager() {
       for (const recipeIngredient of recipe.ingredients) {
         const ingredient = ingredients.find((i) => i.id === recipeIngredient.ingredientId)
         if (ingredient) {
-          const cost = ingredient.pricePerUnit * recipeIngredient.quantity
-          totalCost += cost
+          const quantityNeeded = Number(recipeIngredient.quantity) || 0
+          if (quantityNeeded > 0) {
+            const cost = getUnitPrice(ingredient) * quantityNeeded
+            totalCost += cost
 
-          const availablePortions = Math.floor(ingredient.currentStock / recipeIngredient.quantity)
-          if (availablePortions < 1) {
+            const availableStock = Number(ingredient.currentStock) || 0
+            const availablePortions = Math.floor(availableStock / quantityNeeded)
+            if (availablePortions < 1) {
+              canMake = false
+            }
+            maxPortions = Math.min(maxPortions, availablePortions)
+
+            ingredientDetails.push({
+              ...recipeIngredient,
+              ingredient,
+              cost,
+              available: availableStock >= quantityNeeded,
+              availablePortions,
+            })
+          } else {
+            // Quantité nulle ou invalide
             canMake = false
+            maxPortions = 0
           }
-          maxPortions = Math.min(maxPortions, availablePortions)
-
-          ingredientDetails.push({
-            ...recipeIngredient,
-            ingredient,
-            cost,
-            available: ingredient.currentStock >= recipeIngredient.quantity,
-            availablePortions,
-          })
         } else {
           canMake = false
           maxPortions = 0
+          ingredientDetails.push({
+            ...recipeIngredient,
+            ingredient: null,
+            cost: 0,
+            available: false,
+            availablePortions: 0,
+          })
         }
       }
 
-      const costPerServing = totalCost / recipe.servings
+      const servings = Number(recipe.servings) || 1
+      const costPerServing = servings > 0 ? totalCost / servings : totalCost
       const suggestedPrice = costPerServing * 2.5 // 150% margin
-      const actualMargin = recipe.price > 0 ? ((recipe.price - costPerServing) / recipe.price) * 100 : 0
-      const costTrend = totalCost > recipe.cost ? "up" : totalCost < recipe.cost ? "down" : "stable"
+      const price = Number(recipe.price) || 0
+      // Calculer la marge basée sur le prix par portion
+      const pricePerServing = servings > 0 ? price / servings : price
+      const actualMargin = pricePerServing > 0 ? ((pricePerServing - costPerServing) / pricePerServing) * 100 : 0
+      const cost = Number(recipe.cost) || 0
+      const costTrend = totalCost > cost ? "up" : totalCost < cost ? "down" : "stable"
 
       return {
         ...recipe,
@@ -221,27 +246,27 @@ export default function RecipeManager() {
                   {/* Cost Analysis */}
                   <div className="space-y-2 mb-4">
                     <div className="flex justify-between text-sm">
-                      <span>Coût actuel:</span>
+                      <span>Coût total ({recipe.servings} portions):</span>
                       <div className="flex items-center space-x-1">
-                        <span className="font-medium">{recipe.actualCost.toFixed(2)}€</span>
+                        <span className="font-medium">{recipe.actualCost.toFixed(2)}DT</span>
                         {recipe.costTrend === "up" && <TrendingUp className="h-3 w-3 text-red-500" />}
                         {recipe.costTrend === "down" && <TrendingDown className="h-3 w-3 text-green-500" />}
                       </div>
                     </div>
                     <div className="flex justify-between text-sm">
                       <span>Par portion:</span>
-                      <span className="font-medium">{recipe.costPerServing.toFixed(2)}€</span>
+                      <span className="font-medium">{recipe.costPerServing.toFixed(2)}DT</span>
                     </div>
                     <div className="flex justify-between text-sm">
                       <span>Prix suggéré:</span>
-                      <span className="font-medium text-green-600">{recipe.suggestedPrice.toFixed(2)}€</span>
+                      <span className="font-medium text-green-600">{recipe.suggestedPrice.toFixed(2)}DT</span>
                     </div>
                     <div className="flex justify-between text-sm">
                       <span>Marge actuelle:</span>
                       <span
-                        className={`font-medium ${recipe.actualMargin > 30 ? "text-green-600" : recipe.actualMargin > 15 ? "text-orange-600" : "text-red-600"}`}
+                        className={`font-medium ${recipe.actualMargin > 30 ? "text-green-600" : recipe.actualMargin > 15 ? "text-orange-600" : recipe.actualMargin > 0 ? "text-yellow-600" : "text-red-600"}`}
                       >
-                        {recipe.actualMargin.toFixed(1)}%
+                        {recipe.actualMargin >= 0 && recipe.price > 0 ? `${recipe.actualMargin.toFixed(1)}%` : recipe.price === 0 ? "Prix non défini" : "0.0%"}
                       </span>
                     </div>
                   </div>
@@ -269,7 +294,7 @@ export default function RecipeManager() {
                     </div>
                     <div className="flex items-center space-x-1">
                       <Euro className="h-4 w-4" />
-                      <span>{recipe.price.toFixed(2)}€</span>
+                      <span>{recipe.price.toFixed(2)}DT</span>
                     </div>
                   </div>
 
@@ -297,15 +322,22 @@ export default function RecipeManager() {
 
                   {/* Ingredient Status */}
                   <div className="mt-3 pt-3 border-t">
-                    <p className="text-xs text-gray-600 mb-2">Ingrédients:</p>
+                    <p className="text-xs font-semibold text-gray-700 mb-2">Ingrédients:</p>
                     <div className="flex flex-wrap gap-1">
                       {recipe.ingredientDetails.slice(0, 3).map((detail, index) => (
-                        <Badge key={index} variant={detail.available ? "secondary" : "destructive"} className="text-xs">
-                          {detail.ingredient.name}
+                        <Badge 
+                          key={index} 
+                          className={`text-xs font-semibold px-2 py-1 ${
+                            detail.available 
+                              ? "bg-green-100 text-green-800 border-2 border-green-300" 
+                              : "bg-red-100 text-red-800 border-2 border-red-400"
+                          }`}
+                        >
+                          {detail.ingredient?.name || "Inconnu"}
                         </Badge>
                       ))}
                       {recipe.ingredientDetails.length > 3 && (
-                        <Badge variant="outline" className="text-xs">
+                        <Badge variant="outline" className="text-xs font-semibold border-2 border-gray-300 text-gray-700">
                           +{recipe.ingredientDetails.length - 3}
                         </Badge>
                       )}

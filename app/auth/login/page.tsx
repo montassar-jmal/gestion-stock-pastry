@@ -4,12 +4,13 @@ import type React from "react"
 
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
-import { Eye, EyeOff, Loader2, ChefHat } from "lucide-react"
+import { Eye, EyeOff, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { useAuth } from "@/hooks/use-auth"
+import Logo from "@/components/logo"
 
 export default function LoginPage() {
   const [email, setEmail] = useState("")
@@ -44,13 +45,11 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-orange-50 to-amber-50 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-br from-stone-50 via-amber-50/30 to-stone-50/20 flex items-center justify-center p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="flex justify-center mb-4">
-            <div className="p-3 bg-orange-100 rounded-full">
-              <ChefHat className="h-8 w-8 text-orange-600" />
-            </div>
+            <Logo size="lg" showText={false} href={undefined} />
           </div>
           <CardTitle className="text-2xl font-bold text-gray-900">Madame Daoud</CardTitle>
           <CardDescription>Connectez-vous à votre espace de gestion</CardDescription>

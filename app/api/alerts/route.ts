@@ -1,14 +1,11 @@
 import { NextResponse } from "next/server"
-import { prisma } from "@/lib/prisma"
+import { execute, query } from "@/lib/db"
 
 export async function GET() {
   try {
-    const alerts = await prisma.alert.findMany({
-      orderBy: {
-        createdAt: "desc",
-      },
-      take: 50,
-    })
+    const alerts = await query<Array<Record<string, unknown>>>(
+      "SELECT * FROM alerts ORDER BY createdAt DESC LIMIT 50"
+    )
 
     return NextResponse.json(alerts)
   } catch (error) {
@@ -21,15 +18,15 @@ export async function POST(request: Request) {
   try {
     const body = await request.json()
 
-    const alert = await prisma.alert.create({
-      data: {
-        type: body.type,
-        severity: body.severity || "medium",
-        message: body.message,
-        details: body.details || "",
-        isRead: false,
-      },
-    })
+    const result = await execute(
+      "INSERT INTO alerts (type, severity, message, details, isRead) VALUES (?, ?, ?, ?, ?)",
+      [body.type, body.severity || "medium", body.message, body.details || "", false]
+    )
+
+    const rows = await query<Array<Record<string, unknown>>>("SELECT * FROM alerts WHERE id = ?", [
+      result.insertId,
+    ])
+    const alert = rows[0]
 
     return NextResponse.json(alert, { status: 201 })
   } catch (error) {

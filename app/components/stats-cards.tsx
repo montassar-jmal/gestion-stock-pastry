@@ -63,8 +63,8 @@ export default function StatsCards() {
       description: `${stats.pendingOrders} en attente`,
       icon: ShoppingCart,
       trend: stats.pendingOrders > 0 ? "up" : "neutral",
-      color: stats.pendingOrders > 0 ? "text-orange-600" : "text-green-600",
-      bgColor: stats.pendingOrders > 0 ? "bg-orange-50" : "bg-green-50",
+      color: stats.pendingOrders > 0 ? "text-amber-600" : "text-green-600",
+      bgColor: stats.pendingOrders > 0 ? "bg-amber-50" : "bg-green-50",
     },
   ]
 
@@ -75,7 +75,7 @@ export default function StatsCards() {
           key={index} 
           className="transition-all duration-300 border-gray-200/50 bg-white/80 backdrop-blur-sm hover:scale-105 hover:-translate-y-1 group overflow-hidden relative"
         >
-          <div className="absolute inset-0 bg-gradient-to-br from-pink-500/5 to-orange-500/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+          <div className="absolute inset-0 bg-gradient-to-br from-amber-500/5 to-amber-600/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3 relative z-10">
             <CardTitle className="text-sm font-semibold text-gray-700">{card.title}</CardTitle>
             <div className={`p-2.5 rounded-xl ${card.bgColor} shadow-sm group-hover:scale-110 transition-transform duration-300`}>
@@ -102,17 +102,17 @@ export default function StatsCards() {
 
             {/* Status badges */}
             {card.title === "Stock Total" && stats.lowStockCount > 0 && (
-              <Badge variant="destructive" className="mt-2 text-xs font-semibold shadow-sm">
+              <Badge className="mt-2 text-xs font-semibold bg-red-600 text-white border-2 border-red-700 px-2 py-1">
                 Action requise
               </Badge>
             )}
             {card.title === "Alertes" && stats.criticalAlerts > 0 && (
-              <Badge variant="destructive" className="mt-2 text-xs font-semibold shadow-sm">
+              <Badge className="mt-2 text-xs font-semibold bg-red-600 text-white border-2 border-red-700 px-2 py-1">
                 Urgent
               </Badge>
             )}
             {card.title === "Commandes" && stats.pendingOrders > 0 && (
-              <Badge variant="secondary" className="mt-2 text-xs bg-orange-100 text-orange-800 font-semibold shadow-sm">
+              <Badge variant="secondary" className="mt-2 text-xs bg-amber-100 text-amber-800 font-semibold shadow-sm">
                 À traiter
               </Badge>
             )}

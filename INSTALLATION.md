@@ -11,14 +11,8 @@ npm install
 ### 2. Configurer la base de données
 
 \`\`\`bash
-# Générer le client Prisma
-npm run db:generate
-
-# Créer la base de données
-npm run db:push
-
-# Remplir avec des données de test
-npm run db:seed
+# Créer le fichier .env.local (voir section Configuration)
+# Importer le schéma MySQL : db/schema.sql (via phpMyAdmin)
 \`\`\`
 
 ### 3. Lancer l'application
@@ -36,20 +30,9 @@ Ouvrez [http://localhost:3000](http://localhost:3000) dans votre navigateur.
 ### Base de données
 
 \`\`\`bash
-# Générer le client Prisma après modification du schéma
-npm run db:generate
-
-# Pousser les changements du schéma vers la DB
-npm run db:push
-
-# Remplir la base de données avec des données de test
-npm run db:seed
-
-# Ouvrir Prisma Studio (interface graphique)
-npm run db:studio
-
-# Réinitialiser complètement la base de données
-npm run db:reset
+# Importer le schéma MySQL : db/schema.sql (via phpMyAdmin)
+# Démarrer l'application
+npm run dev
 \`\`\`
 
 ### Développement
@@ -87,53 +70,10 @@ npm run lint
 
 ---
 
-## 📋 Données de Test Créées
+## 📋 Données de Test
 
-Après `npm run db:seed`, vous aurez :
-
-### ✅ 4 Catégories
-- Farines
-- Produits laitiers
-- Sucres
-- Chocolat
-
-### ✅ 4 Fournisseurs
-- Minoterie Dupont
-- Laiterie Martin
-- Sucrerie Centrale
-- Chocolaterie Valrhona
-
-### ✅ 6 Ingrédients
-- Farine T55 (50kg)
-- Beurre doux (15kg)
-- Sucre blanc (25kg)
-- Chocolat noir 70% (8kg)
-- Œufs frais (120 pièces)
-- Lait entier (18L)
-
-### ✅ 3 Recettes
-- Croissant au beurre
-- Pain au chocolat
-- Gâteau au chocolat
-
-### ✅ 3 Clients
-- Marie Dubois
-- Restaurant Le Bon Goût
-- Pierre Martin
-
-### ✅ 2 Commandes
-- CMD-00001 (Marie Dubois)
-- CMD-00002 (Restaurant Le Bon Goût)
-
-### ✅ 3 Mouvements de stock
-- Entrée de farine
-- Sortie de farine (production)
-- Entrée de beurre
-
-### ✅ 3 Alertes
-- Stock faible de chocolat
-- Nouvelle commande
-- Date d'expiration proche
+Aucune donnée de test n'est générée automatiquement.
+Vous pouvez insérer vos données via l'interface ou directement en SQL.
 
 ---
 
@@ -142,7 +82,7 @@ Après `npm run db:seed`, vous aurez :
 ### Variables d'environnement (`.env.local`)
 
 \`\`\`env
-DATABASE_URL="file:./dev.db"
+DATABASE_URL="mysql://root:@localhost:3306/stock"
 NEXT_PUBLIC_APP_URL="http://localhost:3000"
 \`\`\`
 
@@ -152,26 +92,13 @@ NEXT_PUBLIC_APP_URL="http://localhost:3000"
 
 ### Erreur "Can't reach database server"
 
-\`\`\`bash
-# Réinitialiser la base de données
-npm run db:reset
-\`\`\`
+- Vérifiez que MySQL est démarré dans XAMPP
+- Vérifiez la valeur de `DATABASE_URL` dans `.env.local`
 
-### Erreur Prisma Client
+### Erreur "Database does not exist"
 
-\`\`\`bash
-# Régénérer le client
-npm run db:generate
-\`\`\`
-
-### Base de données corrompue
-
-\`\`\`bash
-# Supprimer et recréer
-rm prisma/dev.db
-npm run db:push
-npm run db:seed
-\`\`\`
+- Créez la base `stock` dans phpMyAdmin
+- Importez `db/schema.sql`
 
 ---
 
@@ -217,21 +144,12 @@ npm install
 # Vérifier si le fichier .env.local existe
 if [ ! -f .env.local ]; then
     echo "📝 Création du fichier .env.local..."
-    echo 'DATABASE_URL="file:./dev.db"' > .env.local
+    echo 'DATABASE_URL="mysql://root:@localhost:3306/stock"' > .env.local
     echo 'NEXT_PUBLIC_APP_URL="http://localhost:3000"' >> .env.local
 fi
 
-# Générer le client Prisma
-echo "🔨 Génération du client Prisma..."
-npm run db:generate
-
-# Créer la base de données
-echo "🗄️  Création de la base de données..."
-npm run db:push
-
-# Remplir avec des données de test
-echo "🌱 Ajout des données de test..."
-npm run db:seed
+# Importer le schéma MySQL
+echo "🗄️  Importez db/schema.sql dans phpMyAdmin (base stock)"
 
 echo ""
 echo "✅ Installation terminée avec succès!"
@@ -239,6 +157,4 @@ echo ""
 echo "🎉 Pour lancer l'application:"
 echo "   npm run dev"
 echo ""
-echo "📊 Pour ouvrir Prisma Studio:"
-echo "   npm run db:studio"
 echo ""

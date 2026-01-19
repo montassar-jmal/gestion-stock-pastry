@@ -1,23 +1,26 @@
 import { NextResponse } from "next/server"
-import { prisma } from "@/lib/prisma"
+import { execute, query } from "@/lib/db"
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params
-    const client = await prisma.client.findUnique({
-      where: { id: Number.parseInt(id) },
-      include: {
-        orders: {
-          orderBy: { orderDate: "desc" },
-        },
-      },
-    })
+    const clientId = Number.parseInt(id)
+
+    const clientRows = await query<Array<Record<string, unknown>>>("SELECT * FROM clients WHERE id = ?", [
+      clientId,
+    ])
+    const client = clientRows[0]
 
     if (!client) {
       return NextResponse.json({ error: "Client not found" }, { status: 404 })
     }
 
-    return NextResponse.json(client)
+    const orders = await query<Array<Record<string, unknown>>>(
+      "SELECT * FROM orders WHERE clientId = ? ORDER BY orderDate DESC",
+      [clientId]
+    )
+
+    return NextResponse.json({ ...client, orders })
   } catch (error) {
     console.error("Error fetching client:", error)
     return NextResponse.json({ error: "Failed to fetch client" }, { status: 500 })
@@ -28,17 +31,17 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   try {
     const body = await request.json()
     const { id } = await params
+    const clientId = Number.parseInt(id)
 
-    const client = await prisma.client.update({
-      where: { id: Number.parseInt(id) },
-      data: {
-        name: body.name,
-        email: body.email,
-        phone: body.phone,
-        address: body.address,
-        notes: body.notes,
-      },
-    })
+    await execute(
+      "UPDATE clients SET name = ?, email = ?, phone = ?, address = ?, notes = ? WHERE id = ?",
+      [body.name, body.email, body.phone, body.address, body.notes, clientId]
+    )
+
+    const rows = await query<Array<Record<string, unknown>>>("SELECT * FROM clients WHERE id = ?", [
+      clientId,
+    ])
+    const client = rows[0]
 
     return NextResponse.json(client)
   } catch (error) {
@@ -50,9 +53,8 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params
-    await prisma.client.delete({
-      where: { id: Number.parseInt(id) },
-    })
+    const clientId = Number.parseInt(id)
+    await execute("DELETE FROM clients WHERE id = ?", [clientId])
 
     return NextResponse.json({ success: true })
   } catch (error) {

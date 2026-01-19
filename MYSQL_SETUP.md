@@ -35,28 +35,13 @@ NEXT_PUBLIC_APP_URL=http://localhost:3000
 
 **Note:** Si vous avez configuré un mot de passe pour l'utilisateur `root` dans MySQL, modifiez la ligne `DATABASE_URL` en conséquence.
 
-### 4. Générer le client Prisma et créer les tables
-Exécutez les commandes suivantes dans le terminal :
+### 4. Créer les tables
+Importez le fichier `db/schema.sql` dans votre base `stock` via phpMyAdmin :
 
-```bash
-# Générer le client Prisma
-npx prisma generate
-
-# Créer les tables dans la base de données
-npx prisma db push
-
-# (Optionnel) Remplir la base de données avec des données de test
-npm run db:seed
-```
-
-### 5. Vérifier la connexion
-Vous pouvez vérifier que tout fonctionne en ouvrant Prisma Studio :
-
-```bash
-npx prisma studio
-```
-
-Cela ouvrira une interface graphique pour visualiser et gérer vos données.
+1. Ouvrez `stock` dans phpMyAdmin
+2. Cliquez sur **Importer**
+3. Sélectionnez `db/schema.sql`
+4. Exécutez l'import
 
 ## Résolution de problèmes
 
@@ -76,16 +61,7 @@ Cela ouvrira une interface graphique pour visualiser et gérer vos données.
 ## Commandes utiles
 
 ```bash
-# Générer le client Prisma
-npm run db:generate
-
-# Synchroniser le schéma avec la base de données
-npm run db:push
-
-# Remplir la base de données avec des données de test
-npm run db:seed
-
-# Ouvrir Prisma Studio
-npm run db:studio
+# Démarrer le serveur de développement
+npm run dev
 ```
 

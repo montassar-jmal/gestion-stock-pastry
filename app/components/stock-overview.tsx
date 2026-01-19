@@ -33,6 +33,52 @@ export default function StockOverview() {
 
   const categories = [...new Set(ingredients.map((i) => i.category))]
 
+  const getStatusInfo = (ingredient: any) => {
+    const { currentStock, minStock, maxStock, status } = ingredient
+    
+    // Vérifier si le stock dépasse le maximum (overstock)
+    if (currentStock > maxStock) {
+      return {
+        label: "Overstock",
+        color: "bg-gray-600 text-white",
+        IconComponent: Package,
+      }
+    }
+    
+    switch (status) {
+      case "ok":
+        return {
+          label: "Ok",
+          color: "bg-green-600 text-white",
+          IconComponent: CheckCircle,
+        }
+      case "low":
+        return {
+          label: "Faible",
+          color: "bg-yellow-500 text-white",
+          IconComponent: AlertTriangle,
+        }
+      case "critical":
+        return {
+          label: "Alert",
+          color: "bg-red-600 text-white",
+          IconComponent: AlertTriangle,
+        }
+      case "out":
+        return {
+          label: "Épuisé",
+          color: "bg-gray-500 text-white",
+          IconComponent: Package,
+        }
+      default:
+        return {
+          label: status || "Ok",
+          color: "bg-gray-500 text-white",
+          IconComponent: Package,
+        }
+    }
+  }
+
   const getStatusColor = (status: string) => {
     switch (status) {
       case "ok":
@@ -48,27 +94,33 @@ export default function StockOverview() {
     }
   }
 
-  const getStatusIcon = (status: string) => {
-    switch (status) {
-      case "ok":
-        return <CheckCircle className="h-4 w-4" />
-      case "low":
-      case "critical":
-        return <AlertTriangle className="h-4 w-4" />
-      case "out":
-        return <Package className="h-4 w-4" />
-      default:
-        return <Package className="h-4 w-4" />
-    }
+  const getUnitPrice = (ingredient: any) => {
+    const value =
+      ingredient?.pricePerUnit ?? ingredient?.unitPrice ?? ingredient?.unitCost ?? 0
+    return Number.isFinite(value) ? Number(value) : 0
   }
 
   const handleQuickStockUpdate = async (ingredientId: number, amount: number) => {
     try {
+      // S'assurer que amount est bien un nombre
+      const numAmount = Number(amount) || 0
+      const quantity = Math.abs(numAmount)
+      const type = numAmount > 0 ? "in" : "out"
+      
+      // Log pour débogage
+      console.log("Quick stock update:", {
+        ingredientId,
+        amount,
+        numAmount,
+        quantity,
+        type
+      })
+      
       await updateStock(
         ingredientId,
-        Math.abs(amount),
-        amount > 0 ? "in" : "out",
-        amount > 0 ? "Ajout rapide" : "Retrait rapide",
+        quantity,
+        type,
+        type === "in" ? "Ajout rapide" : "Retrait rapide",
       )
     } catch (error) {
       console.error("Failed to update stock:", error)
@@ -96,36 +148,20 @@ export default function StockOverview() {
     <div className="space-y-6">
       {/* Header Stats */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-2xl font-bold text-blue-600">{stockStats.total}</div>
-            <p className="text-sm text-gray-600">Total</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-2xl font-bold text-green-600">{stockStats.ok}</div>
-            <p className="text-sm text-gray-600">OK</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-2xl font-bold text-yellow-600">{stockStats.low}</div>
-            <p className="text-sm text-gray-600">Faible</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-2xl font-bold text-red-600">{stockStats.critical}</div>
-            <p className="text-sm text-gray-600">Critique</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-2xl font-bold text-gray-600">{stockStats.out}</div>
-            <p className="text-sm text-gray-600">Épuisé</p>
-          </CardContent>
-        </Card>
+        {[
+          { key: "stat-total", value: stockStats.total, label: "Total", color: "text-blue-600" },
+          { key: "stat-ok", value: stockStats.ok, label: "OK", color: "text-green-600" },
+          { key: "stat-low", value: stockStats.low, label: "Faible", color: "text-yellow-600" },
+          { key: "stat-critical", value: stockStats.critical, label: "Critique", color: "text-red-600" },
+          { key: "stat-out", value: stockStats.out, label: "Épuisé", color: "text-gray-600" },
+        ].map((stat) => (
+          <Card key={stat.key}>
+            <CardContent className="p-4">
+              <div className={`text-2xl font-bold ${stat.color}`}>{stat.value}</div>
+              <p className="text-sm text-gray-600">{stat.label}</p>
+            </CardContent>
+          </Card>
+        ))}
       </div>
 
       {/* Filters */}
@@ -135,7 +171,7 @@ export default function StockOverview() {
             <div>
               <CardTitle className="flex items-center space-x-2">
                 <Package className="h-5 w-5" />
-                <span>Gestion du Stock</span>
+                <span>Stock Ingrédients</span>
               </CardTitle>
               <CardDescription>Gérez vos ingrédients et suivez les niveaux de stock</CardDescription>
             </div>
@@ -189,92 +225,85 @@ export default function StockOverview() {
 
           {/* Ingredients Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredIngredients.map((ingredient) => {
-              const stockPercentage = Math.min((ingredient.currentStock / ingredient.maxStock) * 100, 100)
+            {filteredIngredients.map((ingredient, index) => {
+              const statusInfo = getStatusInfo(ingredient)
+              const Icon = statusInfo.IconComponent
 
               return (
                 <Card
-                  key={ingredient.id}
-                  className="border-l-4"
-                  style={{ borderLeftColor: getStatusColor(ingredient.status).replace("bg-", "#") }}
+                  key={ingredient.id || `ingredient-${index}`}
+                  className="border border-stone-200 hover:shadow-lg transition-shadow"
                 >
                   <CardContent className="p-4">
+                    {/* Header with name and status badge */}
                     <div className="flex items-center justify-between mb-3">
-                      <div>
-                        <h3 className="font-semibold text-lg">{ingredient.name}</h3>
-                        <p className="text-sm text-gray-600">{ingredient.category}</p>
-                      </div>
-                      <Badge variant="secondary" className={`${getStatusColor(ingredient.status)} text-white`}>
-                        {getStatusIcon(ingredient.status)}
-                        <span className="ml-1 capitalize">{ingredient.status}</span>
+                      <h3 className="font-bold text-lg text-stone-900">{ingredient.name}</h3>
+                      <Badge className={`${statusInfo.color} font-semibold px-2 py-1 flex items-center gap-1`}>
+                        <Icon className="h-4 w-4" />
+                        <span>{statusInfo.label}</span>
                       </Badge>
                     </div>
 
-                    {/* Stock Progress */}
-                    <div className="mb-4">
-                      <div className="flex justify-between text-sm mb-2">
-                        <span>Stock</span>
-                        <span className="font-medium">
-                          {ingredient.currentStock} / {ingredient.maxStock} {ingredient.unit}
-                        </span>
-                      </div>
-                      <Progress value={stockPercentage} className="h-2" />
+                    {/* Stock label and quantity */}
+                    <div className="mb-3">
+                      <p className="text-sm text-stone-600 mb-1">Stock</p>
+                      <p className="text-base font-medium text-stone-800">
+                        {Number(ingredient.currentStock ?? ingredient.quantity ?? 0).toFixed(0)} / {Number(ingredient.maxStock ?? 100).toFixed(0)} {ingredient.unit}
+                      </p>
                     </div>
 
-                    {/* Quick Actions */}
+                    {/* Quantity controls and price */}
                     <div className="flex items-center justify-between mb-3">
-                      <div className="flex items-center space-x-1">
+                      <div className="flex items-center gap-2">
                         <Button
                           size="sm"
                           variant="outline"
                           onClick={() => handleQuickStockUpdate(ingredient.id, -1)}
                           disabled={ingredient.currentStock < 1}
-                          className="h-8 w-8 p-0"
+                          className="h-8 w-8 p-0 border-stone-300 hover:bg-stone-50"
                         >
-                          <Minus className="h-3 w-3" />
+                          <Minus className="h-4 w-4" />
                         </Button>
                         <Button
                           size="sm"
                           variant="outline"
                           onClick={() => handleQuickStockUpdate(ingredient.id, 1)}
-                          className="h-8 w-8 p-0"
+                          className="h-8 w-8 p-0 border-stone-300 hover:bg-stone-50"
                         >
-                          <Plus className="h-3 w-3" />
+                          <Plus className="h-4 w-4" />
                         </Button>
                       </div>
-                      <div className="text-sm text-gray-600">
-                        {ingredient.pricePerUnit.toFixed(2)}€/{ingredient.unit}
+                      <div className="text-sm font-medium text-stone-700">
+                        {getUnitPrice(ingredient).toFixed(2)}DT/{ingredient.unit}
                       </div>
                     </div>
 
                     {/* Action Buttons */}
-                    <div className="flex items-center justify-end">
-                      <div className="flex items-center space-x-1">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setSelectedIngredient(ingredient.id)}
-                          className="h-8 w-8 p-0"
-                        >
-                          <Eye className="h-3 w-3" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setEditingIngredient(ingredient)}
-                          className="h-8 w-8 p-0"
-                        >
-                          <Edit className="h-3 w-3" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          onClick={() => setDeletingIngredient(ingredient)}
-                          className="h-8 w-8 p-0"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </Button>
-                      </div>
+                    <div className="flex items-center justify-end gap-1 pt-2 border-t border-stone-100">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setSelectedIngredient(ingredient.id)}
+                        className="h-8 w-8 p-0 hover:bg-stone-100"
+                      >
+                        <Eye className="h-4 w-4 text-stone-600" />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setEditingIngredient(ingredient)}
+                        className="h-8 w-8 p-0 hover:bg-stone-100"
+                      >
+                        <Edit className="h-4 w-4 text-stone-600" />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setDeletingIngredient(ingredient)}
+                        className="h-8 w-8 p-0 hover:bg-red-50"
+                      >
+                        <Trash2 className="h-4 w-4 text-red-600" />
+                      </Button>
                     </div>
                   </CardContent>
                 </Card>
@@ -282,7 +311,7 @@ export default function StockOverview() {
             })}
 
             {filteredIngredients.length === 0 && (
-              <div className="col-span-full text-center py-8">
+              <div key="no-ingredients" className="col-span-full text-center py-8">
                 <Package className="h-12 w-12 text-gray-400 mx-auto mb-4" />
                 <p className="text-gray-500">Aucun ingrédient trouvé</p>
               </div>

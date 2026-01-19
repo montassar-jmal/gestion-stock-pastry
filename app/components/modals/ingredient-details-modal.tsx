@@ -60,15 +60,15 @@ export default function IngredientDetailsModal({ isOpen, onClose, ingredientId }
   const getStatusColor = (status: string) => {
     switch (status) {
       case "ok":
-        return "bg-green-100 text-green-800"
+        return "bg-green-600 text-white border-2 border-green-700"
       case "low":
-        return "bg-yellow-100 text-yellow-800"
+        return "bg-yellow-500 text-yellow-900 border-2 border-yellow-600"
       case "critical":
-        return "bg-red-100 text-red-800"
+        return "bg-red-600 text-white border-2 border-red-700"
       case "out":
-        return "bg-gray-100 text-gray-800"
+        return "bg-gray-600 text-white border-2 border-gray-700"
       default:
-        return "bg-gray-100 text-gray-800"
+        return "bg-gray-600 text-white border-2 border-gray-700"
     }
   }
 
@@ -91,10 +91,24 @@ export default function IngredientDetailsModal({ isOpen, onClose, ingredientId }
     if (!updateStock) return
 
     try {
-      await updateStock(ingredient.id, amount, amount > 0 ? "in" : "out", "Ajustement rapide")
+      // S'assurer que amount est bien un nombre
+      const numAmount = Number(amount) || 0
+      const quantity = Math.abs(numAmount)
+      const type = numAmount > 0 ? "in" : "out"
+      
+      // Log pour débogage
+      console.log("Quick stock (modal):", {
+        ingredientId: ingredient.id,
+        amount,
+        numAmount,
+        quantity,
+        type
+      })
+      
+      await updateStock(ingredient.id, quantity, type, "Ajustement rapide")
       toast({
         title: "Stock mis à jour",
-        description: `${Math.abs(amount)} ${ingredient.unit} ${amount > 0 ? "ajouté" : "retiré"}`,
+        description: `${quantity} ${ingredient.unit} ${type === "in" ? "ajouté" : "retiré"}`,
       })
     } catch (error) {
       toast({
@@ -144,9 +158,11 @@ export default function IngredientDetailsModal({ isOpen, onClose, ingredientId }
             <div className="flex items-center justify-between">
               <div>
                 <DialogTitle className="text-2xl">{ingredient.name}</DialogTitle>
-                <DialogDescription className="flex items-center gap-2 mt-2">
-                  <Badge className={getStatusColor(ingredient.status)}>{getStatusLabel(ingredient.status)}</Badge>
-                  <span>Catégorie: {ingredient.categoryName}</span>
+                <DialogDescription asChild>
+                  <div className="flex items-center gap-2 mt-2 text-sm text-muted-foreground">
+                    <Badge className={getStatusColor(ingredient.status)}>{getStatusLabel(ingredient.status)}</Badge>
+                    <span>Catégorie: {ingredient.categoryName}</span>
+                  </div>
                 </DialogDescription>
               </div>
               <div className="flex gap-2">
@@ -211,9 +227,11 @@ export default function IngredientDetailsModal({ isOpen, onClose, ingredientId }
                     <CardTitle className="text-sm font-medium">Prix Unitaire</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <div className="text-2xl font-bold">{ingredient.unitPrice.toFixed(2)}€</div>
+                    <div className="text-2xl font-bold">
+                      {(ingredient.unitPrice || ingredient.pricePerUnit || 0).toFixed(2)}DT
+                    </div>
                     <p className="text-xs text-muted-foreground mt-2">
-                      Valeur stock: {(ingredient.currentStock * ingredient.unitPrice).toFixed(2)}€
+                      Valeur stock: {((ingredient.currentStock || 0) * (ingredient.unitPrice || ingredient.pricePerUnit || 0)).toFixed(2)}DT
                     </p>
                   </CardContent>
                 </Card>
@@ -313,7 +331,7 @@ export default function IngredientDetailsModal({ isOpen, onClose, ingredientId }
                     <div className="flex justify-between">
                       <span className="text-sm text-muted-foreground">Usage moyen:</span>
                       <span className="text-sm">
-                        {averageUsage.toFixed(1)} {ingredient.unit}
+                        {(averageUsage || 0).toFixed(1)} {ingredient.unit}
                       </span>
                     </div>
                   </CardContent>
@@ -470,8 +488,8 @@ export default function IngredientDetailsModal({ isOpen, onClose, ingredientId }
                         <div>
                           <p className="text-sm font-medium text-blue-800">Analyse d'usage</p>
                           <p className="text-xs text-blue-700">
-                            Basé sur l'usage moyen de {averageUsage.toFixed(1)} {ingredient.unit}, le stock actuel
-                            durera environ {Math.floor(ingredient.currentStock / averageUsage)} utilisations.
+                            Basé sur l'usage moyen de {(averageUsage || 0).toFixed(1)} {ingredient.unit}, le stock actuel
+                            durera environ {averageUsage > 0 ? Math.floor((ingredient.currentStock || 0) / averageUsage) : 0} utilisations.
                           </p>
                         </div>
                       </div>

@@ -62,10 +62,10 @@ export default function QuickActions({
 
       <Button
         variant="outline"
-        className="h-28 flex flex-col items-center justify-center gap-3 hover:bg-orange-50 hover:border-orange-300 bg-white/50 backdrop-blur-sm border-gray-200/50 hover:shadow-lg transition-all duration-200 hover:scale-105 group"
+        className="h-28 flex flex-col items-center justify-center gap-3 hover:bg-amber-50 hover:border-amber-300 bg-white/50 backdrop-blur-sm border-stone-200/50 hover:shadow-lg transition-all duration-200 hover:scale-105 group"
         onClick={onAddRecipe}
       >
-        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-orange-500 to-orange-600 flex items-center justify-center shadow-md group-hover:scale-110 transition-transform">
+        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-amber-600 to-amber-700 flex items-center justify-center shadow-md group-hover:scale-110 transition-transform">
           <ChefHat className="h-6 w-6 text-white" />
         </div>
         <span className="text-sm font-semibold text-gray-700">Nouvelle recette</span>
@@ -73,10 +73,10 @@ export default function QuickActions({
 
       <Button
         variant="outline"
-        className="h-28 flex flex-col items-center justify-center gap-3 hover:bg-pink-50 hover:border-pink-300 bg-white/50 backdrop-blur-sm border-gray-200/50 hover:shadow-lg transition-all duration-200 hover:scale-105 group"
+        className="h-28 flex flex-col items-center justify-center gap-3 hover:bg-amber-50 hover:border-amber-300 bg-white/50 backdrop-blur-sm border-gray-200/50 hover:shadow-lg transition-all duration-200 hover:scale-105 group"
         onClick={onManageCategories}
       >
-        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-pink-500 to-pink-600 flex items-center justify-center shadow-md group-hover:scale-110 transition-transform">
+        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-amber-500 to-amber-600 flex items-center justify-center shadow-md group-hover:scale-110 transition-transform">
           <FolderOpen className="h-6 w-6 text-white" />
         </div>
         <span className="text-sm font-semibold text-gray-700">Gérer catégories</span>

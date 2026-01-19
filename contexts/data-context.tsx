@@ -37,6 +37,7 @@ export interface Recipe {
   cost: number
   status: "active" | "inactive" | "draft"
   instructions?: string
+  imageUrl?: string
   createdAt: Date
   lastUpdated: Date
   ingredients: Array<{
@@ -394,6 +395,103 @@ async function safeFetch(url: string): Promise<any> {
   }
 }
 
+const normalizeIngredient = (ingredient: any): Ingredient => {
+  const currentStock = Number(ingredient.currentStock ?? ingredient.quantity ?? 0)
+  const minStock = Number(ingredient.minStock ?? 0)
+  const maxStock = Number(ingredient.maxStock ?? 100)
+  const unitPrice = Number(ingredient.unitPrice ?? ingredient.unitCost ?? ingredient.pricePerUnit ?? 0)
+  
+  return {
+    id: Number(ingredient.id),
+    name: ingredient.name ?? "",
+    category: ingredient.category ?? ingredient.categoryName ?? "Non catégorisé",
+    categoryName: ingredient.categoryName ?? ingredient.category ?? "Non catégorisé",
+    categoryId: Number(ingredient.categoryId ?? 0),
+    currentStock,
+    minStock,
+    maxStock,
+    unit: ingredient.unit ?? "kg",
+    unitPrice,
+    pricePerUnit: unitPrice,
+    status: ingredient.status ?? "ok",
+    createdAt: ingredient.createdAt ?? new Date().toISOString(),
+    lastUpdated: ingredient.lastUpdated ?? ingredient.updatedAt ?? new Date().toISOString(),
+    movementCount: ingredient.movementCount,
+  }
+}
+
+const normalizeRecipe = (recipe: any): Recipe => {
+  const createdAt = recipe.createdAt ?? new Date().toISOString()
+  const updatedAt = recipe.updatedAt ?? createdAt
+
+  return {
+    id: Number(recipe.id),
+    name: recipe.name ?? "",
+    description: recipe.description ?? undefined,
+    category: recipe.category ?? recipe.categoryName ?? "Non catégorisé",
+    categoryName: recipe.categoryName ?? recipe.category ?? "Non catégorisé",
+    categoryId: Number(recipe.categoryId ?? 0),
+    servings: Number(recipe.servings ?? 1),
+    prepTime: Number(recipe.prepTime ?? recipe.preparationTime ?? 0),
+    cookTime: Number(recipe.cookTime ?? recipe.cookingTime ?? 0),
+    difficulty: recipe.difficulty ?? "easy",
+    price: Number(recipe.price ?? 0),
+    cost: Number(recipe.cost ?? 0),
+    status: recipe.status ?? "active",
+    instructions: recipe.instructions ?? undefined,
+    imageUrl: recipe.imageUrl ?? undefined,
+    createdAt,
+    lastUpdated: recipe.lastUpdated ?? updatedAt,
+    ingredients: (recipe.ingredients || []).map((ing: any) => ({
+      ingredientId: Number(ing.ingredientId ?? ing.id ?? 0),
+      ingredientName: ing.ingredientName ?? ing.name ?? "",
+      quantity: Number(ing.quantity ?? 0),
+      unit: ing.unit ?? "",
+      notes: ing.notes ?? undefined,
+    })),
+    orderCount: recipe.orderCount ?? recipe?._count?.orders ?? undefined,
+  }
+}
+
+const normalizeAlert = (alert: any): Alert => {
+  return {
+    id: Number(alert.id),
+    type: alert.type || "stock",
+    message: alert.message || "",
+    details: alert.details || undefined,
+    severity: (alert.severity?.toLowerCase() || "medium") as "low" | "medium" | "high" | "critical",
+    isRead: Boolean(alert.isRead ?? false),
+    createdAt: alert.createdAt ?? new Date().toISOString(),
+    updatedAt: alert.updatedAt ?? alert.createdAt ?? new Date().toISOString(),
+  }
+}
+
+const normalizeOrder = (order: any): Order => {
+  const orderDateRaw = order.orderDate ?? order.createdAt ?? new Date().toISOString()
+  const deliveryDateRaw = order.deliveryDate ?? null
+
+  return {
+    id: Number(order.id),
+    orderNumber: order.orderNumber ?? "",
+    clientId: Number(order.clientId ?? 0),
+    clientName: order.clientName ?? order.client?.name ?? "",
+    status: order.status ?? "pending",
+    totalAmount: Number(order.totalAmount ?? 0),
+    deliveryDate: deliveryDateRaw ? new Date(deliveryDateRaw) : undefined,
+    orderDate: new Date(orderDateRaw),
+    notes: order.notes ?? undefined,
+    createdAt: order.createdAt ?? orderDateRaw,
+    updatedAt: order.updatedAt ?? orderDateRaw,
+    items: (order.items || []).map((item: any) => ({
+      id: Number(item.id ?? 0),
+      recipeId: Number(item.recipeId ?? 0),
+      recipeName: item.recipeName ?? item.recipe?.name ?? "",
+      quantity: Number(item.quantity ?? 0),
+      price: Number(item.price ?? item.unitPrice ?? 0),
+      notes: item.notes ?? undefined,
+    })),
+  }
+}
 // Provider
 export function DataProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(dataReducer, initialState)
@@ -416,11 +514,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             safeFetch("/api/clients"),
           ])
 
-        dispatch({ type: "SET_INGREDIENTS", payload: ingredients })
-        dispatch({ type: "SET_RECIPES", payload: recipes })
-        dispatch({ type: "SET_ORDERS", payload: orders })
+        dispatch({ type: "SET_INGREDIENTS", payload: ingredients.map(normalizeIngredient) })
+        dispatch({ type: "SET_RECIPES", payload: recipes.map(normalizeRecipe) })
+        dispatch({ type: "SET_ORDERS", payload: orders.map(normalizeOrder) })
         dispatch({ type: "SET_STOCK_MOVEMENTS", payload: stockMovements })
-        dispatch({ type: "SET_ALERTS", payload: alerts })
+        dispatch({ type: "SET_ALERTS", payload: alerts.map(normalizeAlert) })
         dispatch({ type: "SET_CATEGORIES", payload: categories })
         dispatch({ type: "SET_SUPPLIERS", payload: suppliers })
         dispatch({ type: "SET_CLIENTS", payload: clients })
@@ -533,10 +631,31 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         body: JSON.stringify(recipeData),
       })
 
-      if (!response.ok) throw new Error("Failed to create recipe")
+      if (!response.ok) {
+        let errorMessage = "Failed to create recipe"
+        try {
+          const errorText = await response.text()
+          console.error("API Error Response:", errorText)
+
+          if (errorText) {
+            try {
+              const errorData = JSON.parse(errorText)
+              errorMessage = errorData.error || errorData.details || errorMessage
+            } catch {
+              errorMessage = errorText || `HTTP ${response.status}: ${response.statusText}`
+            }
+          } else {
+            errorMessage = `HTTP ${response.status}: ${response.statusText}`
+          }
+        } catch (parseError) {
+          console.error("Error parsing error response:", parseError)
+          errorMessage = `HTTP ${response.status}: ${response.statusText}`
+        }
+        throw new Error(errorMessage)
+      }
 
       const newRecipe = await response.json()
-      dispatch({ type: "ADD_RECIPE", payload: newRecipe })
+      dispatch({ type: "ADD_RECIPE", payload: normalizeRecipe(newRecipe) })
     } catch (error) {
       console.error("Error adding recipe:", error)
       throw error
@@ -551,10 +670,31 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         body: JSON.stringify(recipe),
       })
 
-      if (!response.ok) throw new Error("Failed to update recipe")
+      if (!response.ok) {
+        let errorMessage = "Failed to update recipe"
+        try {
+          const errorText = await response.text()
+          console.error("API Error Response:", errorText)
+
+          if (errorText) {
+            try {
+              const errorData = JSON.parse(errorText)
+              errorMessage = errorData.error || errorData.details || errorMessage
+            } catch {
+              errorMessage = errorText || `HTTP ${response.status}: ${response.statusText}`
+            }
+          } else {
+            errorMessage = `HTTP ${response.status}: ${response.statusText}`
+          }
+        } catch (parseError) {
+          console.error("Error parsing error response:", parseError)
+          errorMessage = `HTTP ${response.status}: ${response.statusText}`
+        }
+        throw new Error(errorMessage)
+      }
 
       const updatedRecipe = await response.json()
-      dispatch({ type: "UPDATE_RECIPE", payload: updatedRecipe })
+      dispatch({ type: "UPDATE_RECIPE", payload: normalizeRecipe(updatedRecipe) })
     } catch (error) {
       console.error("Error updating recipe:", error)
       throw error
@@ -564,7 +704,18 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const deleteRecipe = async (id: number) => {
     try {
       const response = await fetch(`/api/recipes/${id}`, { method: "DELETE" })
-      if (!response.ok) throw new Error("Failed to delete recipe")
+      
+      if (!response.ok) {
+        let errorMessage = "Failed to delete recipe"
+        try {
+          const errorData = await response.json()
+          errorMessage = errorData.error || errorData.details || errorMessage
+        } catch {
+          errorMessage = `HTTP ${response.status}: ${response.statusText}`
+        }
+        throw new Error(errorMessage)
+      }
+      
       dispatch({ type: "DELETE_RECIPE", payload: id })
     } catch (error) {
       console.error("Error deleting recipe:", error)
@@ -580,10 +731,31 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         body: JSON.stringify(orderData),
       })
 
-      if (!response.ok) throw new Error("Failed to create order")
+      if (!response.ok) {
+        let errorMessage = "Failed to create order"
+        try {
+          const errorText = await response.text()
+          console.error("API Error Response:", errorText)
+
+          if (errorText) {
+            try {
+              const errorData = JSON.parse(errorText)
+              errorMessage = errorData.error || errorData.details || errorMessage
+            } catch {
+              errorMessage = errorText || `HTTP ${response.status}: ${response.statusText}`
+            }
+          } else {
+            errorMessage = `HTTP ${response.status}: ${response.statusText}`
+          }
+        } catch (parseError) {
+          console.error("Error parsing error response:", parseError)
+          errorMessage = `HTTP ${response.status}: ${response.statusText}`
+        }
+        throw new Error(errorMessage)
+      }
 
       const newOrder = await response.json()
-      dispatch({ type: "ADD_ORDER", payload: newOrder })
+      dispatch({ type: "ADD_ORDER", payload: normalizeOrder(newOrder) })
     } catch (error) {
       console.error("Error adding order:", error)
       throw error
@@ -598,10 +770,31 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         body: JSON.stringify(order),
       })
 
-      if (!response.ok) throw new Error("Failed to update order")
+      if (!response.ok) {
+        let errorMessage = "Failed to update order"
+        try {
+          const errorText = await response.text()
+          console.error("API Error Response:", errorText)
+
+          if (errorText) {
+            try {
+              const errorData = JSON.parse(errorText)
+              errorMessage = errorData.error || errorData.details || errorMessage
+            } catch {
+              errorMessage = errorText || `HTTP ${response.status}: ${response.statusText}`
+            }
+          } else {
+            errorMessage = `HTTP ${response.status}: ${response.statusText}`
+          }
+        } catch (parseError) {
+          console.error("Error parsing error response:", parseError)
+          errorMessage = `HTTP ${response.status}: ${response.statusText}`
+        }
+        throw new Error(errorMessage)
+      }
 
       const updatedOrder = await response.json()
-      dispatch({ type: "UPDATE_ORDER", payload: updatedOrder })
+      dispatch({ type: "UPDATE_ORDER", payload: normalizeOrder(updatedOrder) })
     } catch (error) {
       console.error("Error updating order:", error)
       throw error
@@ -658,8 +851,33 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const deleteCategory = async (id: number) => {
     try {
       const response = await fetch(`/api/categories/${id}`, { method: "DELETE" })
-      if (!response.ok) throw new Error("Failed to delete category")
+      
+      if (!response.ok) {
+        let errorMessage = "Failed to delete category"
+        try {
+          const errorData = await response.json()
+          errorMessage = errorData.error || errorData.details || errorMessage
+        } catch {
+          errorMessage = `HTTP ${response.status}: ${response.statusText}`
+        }
+        throw new Error(errorMessage)
+      }
+      
+      const result = await response.json()
       dispatch({ type: "DELETE_CATEGORY", payload: id })
+      
+      // Rafraîchir les données si des éléments ont été réaffectés
+      if (result.reassigned && (result.reassigned.ingredients > 0 || result.reassigned.recipes > 0)) {
+        // Rafraîchir les ingrédients et recettes pour refléter les changements de catégorie
+        const [ingredients, recipes] = await Promise.all([
+          safeFetch("/api/ingredients"),
+          safeFetch("/api/recipes")
+        ])
+        dispatch({ type: "SET_INGREDIENTS", payload: ingredients.map(normalizeIngredient) })
+        dispatch({ type: "SET_RECIPES", payload: recipes.map(normalizeRecipe) })
+      }
+      
+      return result
     } catch (error) {
       console.error("Error deleting category:", error)
       throw error
@@ -805,8 +1023,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       ])
 
       dispatch({ type: "SET_INGREDIENTS", payload: ingredients })
-      dispatch({ type: "SET_RECIPES", payload: recipes })
-      dispatch({ type: "SET_ORDERS", payload: orders })
+      dispatch({ type: "SET_RECIPES", payload: recipes.map(normalizeRecipe) })
+      dispatch({ type: "SET_ORDERS", payload: orders.map(normalizeOrder) })
       dispatch({ type: "SET_STOCK_MOVEMENTS", payload: stockMovements })
       dispatch({ type: "SET_ALERTS", payload: alerts })
       dispatch({ type: "SET_CATEGORIES", payload: categories })

@@ -117,7 +117,7 @@ export default function ActivityLogModal({ isOpen, onClose }: ActivityLogModalPr
     { value: "create_recipe", label: "Recettes", icon: Activity, color: "bg-purple-100 text-purple-800" },
     { value: "add_user", label: "Utilisateurs", icon: Users, color: "bg-indigo-100 text-indigo-800" },
     { value: "update_settings", label: "Paramètres", icon: Settings, color: "bg-gray-100 text-gray-800" },
-    { value: "delete_ingredient", label: "Suppressions", icon: AlertTriangle, color: "bg-red-100 text-red-800" },
+    { value: "delete_ingredient", label: "Suppressions", icon: AlertTriangle, color: "bg-red-600 text-white border-2 border-red-700" },
   ]
 
   const users = [

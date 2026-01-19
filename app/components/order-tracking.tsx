@@ -196,7 +196,7 @@ export default function OrderTracking() {
                             </div>
                             <div className="flex items-center space-x-1">
                               <Euro className="h-4 w-4" />
-                              <span>{order.totalAmount.toFixed(2)}€</span>
+                              <span>{order.totalAmount.toFixed(2)}DT</span>
                             </div>
                           </div>
                         </div>

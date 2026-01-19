@@ -1,6 +1,6 @@
 # 🥐 Patisserie Dashboard
 
-Un système de gestion complet pour pâtisseries développé avec Next.js, Prisma et MySQL/MariaDB.
+Un système de gestion complet pour pâtisseries développé avec Next.js et MySQL/MariaDB.
 
 ## ✨ Fonctionnalités
 
@@ -61,9 +61,7 @@ npm run dev
 npm install
 
 # Configurer la base de données
-npx prisma generate
-npx prisma db push
-npm run db:seed
+# Importer le schéma MySQL : db/schema.sql
 
 # Démarrer l'application
 npm run dev
@@ -71,26 +69,7 @@ npm run dev
 
 ## 🗄️ Base de Données
 
-Le projet utilise MySQL/MariaDB avec Prisma ORM. Pour la configuration avec XAMPP, consultez le fichier [MYSQL_SETUP.md](./MYSQL_SETUP.md).
-
-### Commandes utiles
-
-\`\`\`bash
-# Générer le client Prisma
-npm run db:generate
-
-# Appliquer le schéma à la base de données
-npm run db:push
-
-# Alimenter la base avec des données de test
-npm run db:seed
-
-# Ouvrir l'interface d'administration
-npm run db:studio
-
-# Réinitialiser la base de données
-npm run db:reset
-\`\`\`
+Le projet utilise MySQL/MariaDB. Pour la configuration avec XAMPP, consultez le fichier [MYSQL_SETUP.md](./MYSQL_SETUP.md).
 
 ## 📁 Structure du Projet
 
@@ -100,9 +79,8 @@ patisserie-dashboard/
 │   ├── api/               # API endpoints
 │   ├── components/        # Composants React
 │   └── page.tsx          # Page principale
-├── prisma/               # Configuration Prisma
-│   ├── schema.prisma     # Schéma de base de données
-│   └── seed.ts          # Script de données initiales
+├── db/                   # Schéma MySQL
+│   └── schema.sql        # Schéma de base de données
 ├── lib/                  # Utilitaires
 ├── contexts/            # Contextes React
 └── components/ui/       # Composants UI réutilisables
@@ -122,7 +100,7 @@ DATABASE_URL="mysql://root:@localhost:3306/stock"
 NEXT_PUBLIC_APP_URL=http://localhost:3000
 \`\`\`
 
-**Important:** Assurez-vous d'avoir créé la base de données `stock` dans phpMyAdmin avant de lancer l'application. Voir [MYSQL_SETUP.md](./MYSQL_SETUP.md) pour les instructions détaillées.
+**Important:** Assurez-vous d'avoir créé la base de données `stock` dans phpMyAdmin et importé `db/schema.sql` avant de lancer l'application. Voir [MYSQL_SETUP.md](./MYSQL_SETUP.md) pour les instructions détaillées.
 
 ## 📊 API Endpoints
 
@@ -187,7 +165,6 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm install
 COPY . .
-RUN npx prisma generate
 RUN npm run build
 EXPOSE 3000
 CMD ["npm", "start"]
@@ -209,7 +186,6 @@ Ce projet est sous licence MIT. Voir le fichier `LICENSE` pour plus de détails.
 
 Pour toute question ou problème :
 - Ouvrir une issue sur GitHub
-- Consulter la documentation Prisma : https://prisma.io/docs
 - Documentation Next.js : https://nextjs.org/docs
 
 ---

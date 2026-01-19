@@ -106,11 +106,11 @@ export default function ManageUsersModal({ isOpen, onClose }: ManageUsersModalPr
   const getRoleBadge = (role: string) => {
     switch (role) {
       case "admin":
-        return <Badge className="bg-red-100 text-red-800">Admin</Badge>
+        return <Badge className="bg-red-600 text-white font-semibold px-2 py-1 border-2 border-red-700">Admin</Badge>
       case "manager":
-        return <Badge className="bg-blue-100 text-blue-800">Manager</Badge>
+        return <Badge className="bg-blue-600 text-white font-semibold px-2 py-1 border-2 border-blue-700">Manager</Badge>
       case "baker":
-        return <Badge className="bg-green-100 text-green-800">Baker</Badge>
+        return <Badge className="bg-green-600 text-white font-semibold px-2 py-1 border-2 border-green-700">Baker</Badge>
       default:
         return <Badge>{role}</Badge>
     }

@@ -63,6 +63,12 @@ const config: Config = {
           border: 'hsl(var(--sidebar-border))',
           ring: 'hsl(var(--sidebar-ring))',
         },
+        brand: {
+          'dark-brown': 'oklch(var(--brand-dark-brown))',
+          'light-brown': 'oklch(var(--brand-light-brown))',
+          'beige': 'oklch(var(--brand-beige))',
+          'taupe': 'oklch(var(--brand-taupe))',
+        },
       },
       borderRadius: {
         lg: 'var(--radius)',
